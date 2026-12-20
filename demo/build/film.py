@@ -1,11 +1,11 @@
-﻿"""Stetho | 140 seconds at 30p. Geometry and shot cues are in 1920x1080 space."""
+"""Stetho | 140 seconds at 30p. Geometry and shot cues are in 1920x1080 space."""
 
 from metal import *
 import json
 import qrcode
 
 capture = json.loads(Path("cache/capture.json").read_text())
-qrcode.make("https://zaidansr.github.io/HumCheck/").save("cache/launch.png")
+qrcode.make("https://zaidansr.github.io/Stetho/").save("cache/launch.png")
 
 caps = json.loads(Path("cache/caps.json").read_text())
 ink = "0b192d"

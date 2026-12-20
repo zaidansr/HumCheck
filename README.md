@@ -8,7 +8,7 @@
 
 ## Demo Video
 
-Watch the full **2:20 1080p launch film**: **[`demo/stetho_demo.mp4`](./demo/stetho_demo.mp4)** *(raw download: [stetho_demo.mp4](https://github.com/zaidansr/HumCheck/raw/main/demo/stetho_demo.mp4))*.
+Watch the full **2:20 1080p launch film**: **[`demo/stetho_demo.mp4`](./demo/stetho_demo.mp4)** *(raw download: [stetho_demo.mp4](https://github.com/zaidansr/Stetho/raw/main/demo/stetho_demo.mp4))*.
 
 [![Stetho 48-Frame Demo Film Overview](./demo/contact_sheet.png)](./demo/stetho_demo.mp4)
 
@@ -17,7 +17,7 @@ Watch the full **2:20 1080p launch film**: **[`demo/stetho_demo.mp4`](./demo/ste
 ## Try Stetho (Zero Commands)
 
 ### Option 1 — Open on Your Phone (GitHub Pages PWA)
-Open **https://zaidansr.github.io/HumCheck/** on your phone or PC and tap **Get App** to install Stetho straight to your Home Screen.
+Open **https://zaidansr.github.io/Stetho/** on your phone or PC and tap **Get App** to install Stetho straight to your Home Screen.
 - Works over **HTTPS** with your phone's microphone & rear camera.
 - Runs **100% offline** with **zero API keys** — even in airplane mode on a factory floor.
 

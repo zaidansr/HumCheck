@@ -1,5 +1,5 @@
 """
-HumCheck Factory-Grade Mechanical Physics DSP Engine.
+Stetho Factory-Grade Mechanical Physics DSP Engine.
 
 Includes the Factory Noise Shield:
 - 250 ms frame-level MAD transient bang gating (rejects dropped tools / slams)

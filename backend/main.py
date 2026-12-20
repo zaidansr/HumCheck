@@ -1,5 +1,5 @@
 """
-HumCheck FastAPI Backend Server (100% On-Device / Zero Cloud API Keys).
+Stetho FastAPI Backend Server (100% On-Device / Zero Cloud API Keys).
 
 Endpoints:
 - GET  /api/health

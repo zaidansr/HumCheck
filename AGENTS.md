@@ -10,7 +10,7 @@
 1. **Zero Cloud API Keys:** Stetho must work **100% offline with zero external API keys**. Do not introduce paid/cloud LLM or vision API dependencies into the core diagnostic flow.
 2. **Dual-Runtime Parity (FastAPI + Static GitHub Pages):**
    - When running locally (`launch_stetho.bat` / Docker / `uvicorn`), FastAPI (`backend/main.py`) serves both `/api/*` and the compiled React bundle (`frontend/dist/`).
-   - When hosted statically on **GitHub Pages** (`https://zaidansr.github.io/HumCheck/`), `frontend/src/lib/api.ts` detects that `/api/health` is unreachable and seamlessly runs `frontend/src/lib/clientEngine.ts` (pure TypeScript Web Audio DSP + Factory Noise Shield) with bundled WAVs in `frontend/public/samples/`.
+   - When hosted statically on **GitHub Pages** (`https://zaidansr.github.io/Stetho/`), `frontend/src/lib/api.ts` detects that `/api/health` is unreachable and seamlessly runs `frontend/src/lib/clientEngine.ts` (pure TypeScript Web Audio DSP + Factory Noise Shield) with bundled WAVs in `frontend/public/samples/`.
    - **Rule:** Keep `frontend/vite.config.ts` at `base: "./"` and keep `frontend/dist/` committed so both `launch_stetho.bat` and GitHub Pages work cleanly.
 3. **Physics-Grounded Diagnostics:**
    - Unsupervised ML (`LedoitWolf` Mahalanobis + k-NN cosine, trained strictly on healthy audio) detects *whether* sound is abnormal.
@@ -95,7 +95,7 @@
 ### Frontend Runtime, PWA & On-Device Vision
 - **Automatic Backend Fallback (`frontend/src/lib/api.ts`):** Probes `/api/health` once with a 1.5s `AbortController` timeout. If unreachable (GitHub Pages / offline), routes all calls to `clientEngine.ts` (in-browser Cooley-Tukey Radix-2 FFT + Web Audio `decodeAudioData` + `localStorage` ledger/profiles).
 - **Camera, Barcode/QR & Wobble (`VideoAudioRecorder.tsx`, `assetStore.ts`):** Uses native `BarcodeDetector` with `@zxing/browser` canvas fallback every 450 ms, tracks 64×36 luminance frame-diff wobble (`0–100`), and persists scanned asset health trends in `localStorage` (`stetho_barcode_assets_v1`).
-- **Offline PWA (`sw.js`, `manifest.json`):** Network-first caching for static assets (skipping `/api/*`), relative `./` paths for subpath hosting (`/HumCheck/` or `/Stetho/`), and `beforeinstallprompt` + iOS Safari install sheet (`InstallAppSheet.tsx`).
+- **Offline PWA (`sw.js`, `manifest.json`):** Network-first caching for static assets (skipping `/api/*`), relative `./` paths for subpath hosting (`/Stetho/`), and `beforeinstallprompt` + iOS Safari install sheet (`InstallAppSheet.tsx`).
 
 ---
 
@@ -124,4 +124,4 @@ cd ..\backend
 - **Never enable browser `noiseSuppression: true` on mic capture** — browser speech suppressors delete steady motor hum and keep voices. Stetho deliberately captures raw audio (`echoCancellation: false, noiseSuppression: false, autoGainControl: false`) and applies its own **Factory Noise Shield** (rejecting voices & one-off bangs while preserving mechanical harmonics/impacts).
 - **Keep `frontend/public/samples/` synced with `backend/sample_audio/`** whenever sample WAVs or `manifest.json` change.
 - **Clean test artifacts:** `test_api_calibrate_custom_machine` writes to `backend/data/custom_profiles.json` and `backend/models/custom/`; remove those before committing if you run pytest locally.
-- **GitHub Pages note:** The GitHub repo is currently hosted at `zaidansr/HumCheck` (`https://zaidansr.github.io/HumCheck/`). Because `vite.config.ts` uses `base: "./"`, renaming the GitHub repository to `zaidansr/Stetho` later requires zero code changes (only updating the link in `README.md`).
+- **GitHub Pages note:** The GitHub repo is currently hosted at `zaidansr/Stetho` (`https://zaidansr.github.io/Stetho/`).

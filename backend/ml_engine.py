@@ -1,5 +1,5 @@
 """
-HumCheck Unsupervised Audio ML Engine (DCASE-inspired Memory Bank).
+Stetho Unsupervised Audio ML Engine (DCASE-inspired Memory Bank).
 
 Supports two cleanly switchable embedding backbones via USE_AST_BACKBONE:
 1. Pretrained Audio Spectrogram Transformer (MIT/ast-finetuned-audioset-10-10-0.4593)
@@ -57,7 +57,7 @@ class AcousticEmbedder:
             self._ast_model.eval()
             self.ast_ready = True
         except Exception as exc:
-            print(f"[HumCheck ML] AST backbone unavailable ({exc}); using fast PCEN/Mel/MFCC acoustic backbone.")
+            print(f"[Stetho ML] AST backbone unavailable ({exc}); using fast PCEN/Mel/MFCC acoustic backbone.")
             self.ast_ready = False
 
     @property
@@ -288,7 +288,7 @@ class MLEngine:
                 bank = NormalMemoryBank.load(joblib_path)
                 self.banks[profile_key] = bank
             except Exception as exc:
-                print(f"[HumCheck ML] Failed loading {joblib_path.name}: {exc}")
+                print(f"[Stetho ML] Failed loading {joblib_path.name}: {exc}")
 
     def analyze_audio(
         self,

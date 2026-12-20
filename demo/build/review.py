@@ -202,7 +202,7 @@ if __name__ == "__main__":
                 .strip()
             )
             print("End card", qr)
-            assert qr == "https://zaidansr.github.io/HumCheck/"
+            assert qr == "https://zaidansr.github.io/Stetho/"
         log = sp.run(
             [
                 ff,

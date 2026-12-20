@@ -1,5 +1,5 @@
 """
-HumCheck Model Training & Evaluation Pipeline (MIMII & Physics Corpus).
+Stetho Model Training & Evaluation Pipeline (MIMII & Physics Corpus).
 
 Trains unsupervised NormalMemoryBank models (LedoitWolf Mahalanobis + k-NN Cosine)
 strictly on normal machine audio, evaluates real ROC-AUC and pAUC (max_fpr=0.1) on
@@ -157,7 +157,7 @@ def train_and_evaluate(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train HumCheck unsupervised anomaly memory banks.")
+    parser = argparse.ArgumentParser(description="Train Stetho unsupervised anomaly memory banks.")
     parser.add_argument(
         "--mimii-dir",
         type=Path,

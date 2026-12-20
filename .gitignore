@@ -12,10 +12,13 @@ backend/.pytest_cache/
 backend/data/physics_corpus/
 backend/data/mimii/
 backend/models/custom/
+backend/data/custom_profiles.json
+backend/data/impact_ledger.json
 *.pyc
 
 # Node / Frontend (keep frontend/dist committed for zero-Node one-click launch)
 frontend/node_modules/
+*.tsbuildinfo
 *.log
 
 # OS / IDE / Logs / Demo build cache

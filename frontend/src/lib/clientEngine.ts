@@ -1,7 +1,7 @@
 /**
  * Pure-TypeScript On-Device Acoustic DSP & Factory Noise Shield Engine.
  *
- * Powers HumCheck 100% offline / on GitHub Pages with zero cloud API keys:
+ * Powers Stetho 100% offline / on GitHub Pages with zero cloud API keys:
  * - Factory Noise Shield: 250 ms frame MAD bang gating, Voice Activity Rejection,
  *   optional 2s Room Noise spectral floor subtraction, clipping detection,
  *   and split-half cyclic peak verification.

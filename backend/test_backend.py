@@ -1,5 +1,5 @@
 """
-Unit & API verification tests for HumCheck backend.
+Unit & API verification tests for Stetho backend.
 
 Verifies:
 1. Mechanical Physics DSP detects a known 50 Hz bearing impulse inside a 3.5 kHz resonance band.

@@ -1,5 +1,5 @@
 """
-HumCheck Fault Mapper & Repair-vs-Trash E-Waste Impact Engine.
+Stetho Fault Mapper & Repair-vs-Trash E-Waste Impact Engine.
 
 Fuses:
 - Unsupervised ML anomaly score (Mahalanobis + k-NN)

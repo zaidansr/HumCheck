@@ -1,5 +1,5 @@
 """
-Physics-based acoustic machine audio generator for HumCheck.
+Physics-based acoustic machine audio generator for Stetho.
 
 Produces realistic 16 kHz mono WAV recordings with genuine rotating-machinery
 acoustics (blade-pass harmonics, aerodynamic airflow, damped structural bearing

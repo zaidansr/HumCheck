@@ -1,5 +1,5 @@
 /**
- * Typed HumCheck API client — 100% Zero-API-Key, Offline-First.
+ * Typed Stetho API client — 100% Zero-API-Key, Offline-First.
  *
  * - Uses FastAPI Python ML+DSP backend when reachable locally.
  * - Seamlessly runs the on-device Web Audio DSP + Factory Noise Shield engine
