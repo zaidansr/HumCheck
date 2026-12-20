@@ -74,6 +74,31 @@
 
 ---
 
+## Technical Stuff
+
+### Signal Processing & Factory Noise Shield
+- **Sampling & Format:** All audio is normalized to **16 kHz mono float32** (`TARGET_SR = 16000`), DC-removed, padded to `>= 0.5s`, and capped at `15s` for predictable sub-200 ms CPU inference. Browser recordings encode Float32 PCM directly into 16-bit WAV (`frontend/src/lib/wavEncoder.ts`) to avoid cross-browser `MediaRecorder` codec issues.
+- **Factory Noise Shield (`apply_factory_noise_shield` in `backend/dsp_engine.py`, mirrored in `applyClientNoiseShield` in `frontend/src/lib/clientEngine.ts`):**
+  1. **Ambient Wiener Subtraction (optional 2s Room Noise clip):** `gain = max(0.14, 1 - 1.1 * median(|STFT(ambient)|) / (|STFT(signal)| + 1e-8))`.
+  2. **250 ms Frame Gating (4,000 samples/frame):** Rejects one-off bangs (`RMS > 2.35 * median_rms` or `kurtosis > max(6.8, 2.8 * median_kurt)` with elevated RMS) and non-stationary talking (`voice_band_ratio[300..3400 Hz] > 0.66`, `spectral_flux > 1.85 * median_flux`, `RMS > 1.25 * median_rms`), retaining at least the cleanest 35% of frames stitched with 10 ms Hann cross-fades.
+  3. **Clipping & Cyclic Verification:** Flags clipping when `> 0.5%` of samples reach `|y| >= 0.985`, and verifies detected Hilbert envelope peaks repeat across both halves of the clean recording within `±3.5 Hz`.
+- **Rotating-Machinery DSP:**
+  - **4-Band Butterworth SOS Kurtogram:** `0.2–1k`, `1–2.5k`, `2.5–5k`, `5–8k Hz` (`order=4`, `sosfiltfilt`, Pearson kurtosis `fisher=False`, fault line = `5.5`).
+  - **Hilbert Envelope Spectrum:** `scipy.signal.hilbert()` on the highest-kurtosis non-silent band → `abs()` → subtract mean → Hann window → `rfft` sliced to `5–300 Hz` with peak detection in `10–300 Hz`.
+  - **Time/Frequency Stats:** Crest Factor (`peak / RMS`), Welch PSD HF (`>2.5 kHz`) & LF (`20–250 Hz`) ratios, Wiener spectral flatness, and 64-band Log-Mel Spectrogram downsampled to `<= 128` columns.
+
+### Unsupervised ML & Score Fusion
+- **Feature Extractor (`AcousticEmbedder` in `backend/ml_engine.py`):** Default CPU backbone concatenates 32-band Log-Mel (mean/std), 32-band PCEN (mean/p90), 13 MFCCs + Delta (mean/std), 7-band Spectral Contrast (mean/std), and 10 spectral-shape/ZCR/peak features. Optional `USE_AST_BACKBONE=true` swaps in mean-pooled `MIT/ast-finetuned-audioset-10-10-0.4593`.
+- **Anomaly Scorer (`NormalMemoryBank`):** `StandardScaler` → `PCA` (up to 32 dims) → `LedoitWolf` shrinkage Mahalanobis distance (65%) + L2-normalized k-NN cosine distance (35%), mapped via leave-one-out p95 calibration to a `0–100` ML anomaly score.
+- **Fault Fusion (`backend/fault_mapper.py`):** `anomaly_score = 0.70 * ml_anomaly + 0.30 * physics_score`; `health_score = 100 - anomaly_score`; thresholds: `< 40` `HEALTHY`, `40–69.9` `EARLY_WARNING`, `>= 70` `CRITICAL_FAULT`.
+
+### Frontend Runtime, PWA & On-Device Vision
+- **Automatic Backend Fallback (`frontend/src/lib/api.ts`):** Probes `/api/health` once with a 1.5s `AbortController` timeout. If unreachable (GitHub Pages / offline), routes all calls to `clientEngine.ts` (in-browser Cooley-Tukey Radix-2 FFT + Web Audio `decodeAudioData` + `localStorage` ledger/profiles).
+- **Camera, Barcode/QR & Wobble (`VideoAudioRecorder.tsx`, `assetStore.ts`):** Uses native `BarcodeDetector` with `@zxing/browser` canvas fallback every 450 ms, tracks 64×36 luminance frame-diff wobble (`0–100`), and persists scanned asset health trends in `localStorage` (`stetho_barcode_assets_v1`).
+- **Offline PWA (`sw.js`, `manifest.json`):** Network-first caching for static assets (skipping `/api/*`), relative `./` paths for subpath hosting (`/HumCheck/` or `/Stetho/`), and `beforeinstallprompt` + iOS Safari install sheet (`InstallAppSheet.tsx`).
+
+---
+
 ## 3. Verification Commands (Windows PowerShell)
 
 > Note: On Windows PowerShell with restricted script execution policy, invoke `npm.cmd` (not `npm`).

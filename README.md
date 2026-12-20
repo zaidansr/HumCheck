@@ -46,18 +46,35 @@ docker run -p 7860:7860 stetho
 
 ---
 
-## Dual-Engine Architecture
+## Technical Stuff
 
 > **Unsupervised ML decides *whether* the machine sounds abnormal (trained strictly on healthy audio). Mechanical Physics DSP explains *what* is failing.**
 
-1. **Engine A — Unsupervised Audio ML (`backend/ml_engine.py`):**
-   - PCEN + Log-Mel + MFCC/Delta + Spectral Contrast embeddings (or optional frozen `MIT/ast-finetuned-audioset-10-10-0.4593` via `USE_AST_BACKBONE=true`).
-   - Shrinkage-regularized **LedoitWolf Mahalanobis** + **k-NN cosine** normal memory bank.
-2. **Engine B — Mechanical Physics DSP (`backend/dsp_engine.py` & `frontend/src/lib/clientEngine.ts`):**
-   - **Factory Noise Shield** (frame gating + optional ambient Wiener subtraction + split-half cyclic check).
-   - **4-Band Butterworth Spectral Kurtosis** (`0.2–1k`, `1–2.5k`, `2.5–5k`, `5–8k Hz`).
-   - **Hilbert Envelope Spectrum (10–300 Hz)** to expose repeating bearing/blade impacts.
-   - **64-Band Log-Mel Spectrogram** with Mel-accurate frequency ticks.
+### 1. Audio Capture & Raw PCM Pipeline
+- Browser mic capture deliberately disables speech processing (`echoCancellation: false, noiseSuppression: false, autoGainControl: false`) because standard browser noise suppressors delete steady motor hum and keep human voices.
+- Captured Float32 PCM is downsampled and encoded on-device into **16 kHz mono 16-bit WAV** (`frontend/src/lib/wavEncoder.ts`), eliminating iOS Safari / Android Chrome `MediaRecorder` codec incompatibilities.
+- On the backend, `dsp_engine.load_audio()` decodes WAV/FLAC/OGG via `soundfile` and falls back to `imageio-ffmpeg` for uploaded `.mp3`/`.webm`/`.mp4` files.
+
+### 2. Factory Noise Shield (`backend/dsp_engine.py` & `frontend/src/lib/clientEngine.ts`)
+- **250 ms Sub-Frame Gating:** Splits each recording into 4,000-sample windows and computes per-frame RMS, Pearson kurtosis, voice-band energy (`300–3400 Hz`), and spectral flux.
+- **One-Off Bang Rejection (MAD Outlier Gating):** Rejects dropped tools and door slams (`RMS > 2.35× median` or isolated kurtosis spikes `> max(6.8, 2.8× median)`) while preserving true bearing defects that strike in *every* 250 ms window.
+- **Talking Coworker Rejection:** Masks frames with high `300–3400 Hz` dominance (`> 66%`), high frame-to-frame spectral flux (`> 1.85× median`), and elevated RMS (`> 1.25× median`).
+- **2-Second Room Noise Subtraction (Optional):** Computes median STFT magnitude of the ambient clip and applies Wiener spectral gating (`gain = max(0.14, 1 - 1.1 * N(f) / |X(t,f)|)`).
+- **Split-Half Cyclic Verification:** Confirms the dominant Hilbert envelope impact peak repeats across both halves of the clean signal within `±3.5 Hz`, preventing random clanks from triggering bearing alerts.
+
+### 3. Mechanical Physics DSP
+- **4-Band Fast Kurtogram Sweep:** 4th-order Butterworth SOS bandpass filters (`0.2–1k`, `1–2.5k`, `2.5–5k`, `5–8k Hz`) compute Pearson kurtosis (`fisher=False`, Gaussian baseline = `3.0`, fault threshold = `5.5`) to isolate structural resonance bands.
+- **Hilbert Envelope Spectrum:** Applies `scipy.signal.hilbert()` to the highest-kurtosis band, removes DC, applies a Hann window, and runs `rfft` across `10–300 Hz` to expose repeating mechanical impacts (bearing BPFO/BPFI, blade rub).
+- **Spectral & Time Telemetry:** Crest Factor (`peak / RMS`), Welch PSD High-Frequency (`>2.5 kHz`) and Low-Frequency (`20–250 Hz`) energy ratios, Wiener spectral flatness, and a 64-band Log-Mel Spectrogram rendered on a DPR-aware HTML5 Canvas with exact Mel-scaled Y-axis ticks.
+
+### 4. Unsupervised ML Engine (`backend/ml_engine.py`)
+- **Normal-Only Training (DCASE Task 2 Paradigm):** Fits exclusively on healthy audio — zero labeled failure clips needed, enabling 15-second live **"Learn My Machine's Normal Sound"** calibration.
+- **Acoustic Embeddings:** Extracts a standardized feature vector combining 32-band Log-Mel (mean/std), 32-band PCEN (mean/p90), 13 MFCCs + Delta stats, 7-band Spectral Contrast, and spectral shape/ZCR/peak stats — or optional frozen `MIT/ast-finetuned-audioset-10-10-0.4593` (`USE_AST_BACKBONE=true`).
+- **Memory Bank Scoring:** `StandardScaler` + `PCA` + shrinkage-regularized `LedoitWolf` Mahalanobis distance (65%) blended with L2-normalized k-NN cosine distance (35%), mapped via normal p95 calibration and fused 70/30 with DSP physics severity.
+
+### 5. Dual-Runtime Architecture & On-Device Vision
+- **Zero-Server Static PWA Parity:** `frontend/src/lib/api.ts` probes `/api/health` (1.5s timeout). Locally (`launch_stetho.bat` / Docker) it uses FastAPI; on static GitHub Pages it transparently runs the pure-TypeScript Radix-2 FFT `clientEngine.ts` + offline Service Worker (`sw.js`) + `localStorage` persistence.
+- **Native Camera & Barcode/QR:** `VideoAudioRecorder.tsx` runs native `BarcodeDetector` (with `@zxing/browser` fallback) on the live rear-camera feed and computes lightweight 64×36 grayscale frame-diff visual wobble alongside 16 kHz WAV audio.
 
 ### Validation Transparency
 - Bundled models in `backend/models/` are validated on a **120-clip held-out synthetic physics corpus** (prototype pipeline sanity check — details visible in the in-app **Model Card**).
