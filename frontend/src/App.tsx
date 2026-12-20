@@ -379,7 +379,7 @@ export default function App() {
           {/* Clean White App Header with Custom SVG Stetho Wordmark */}
           <header className="shrink-0 z-20 border-b border-slate-200 bg-white px-4 h-14 flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)] sm:pt-0">
             <div className="flex items-center min-w-0">
-              <StethoWordmark height={30} />
+              <StethoWordmark height={34} />
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
