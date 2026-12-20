@@ -1,0 +1,36 @@
+{
+  "trained_at_utc": "2026-12-20T02:21:13.421999+00:00",
+  "backbone": "PCEN + Log-Mel + MFCC/Spectral Embedding + LedoitWolf Mahalanobis",
+  "mean_roc_auc": 1.0,
+  "mean_pauc": 1.0,
+  "avg_inference_ms": 79,
+  "machines": {
+    "fan": {
+      "dataset_source": "Physics-Simulated Industrial Corpus (MIMII-compatible 0dB SNR)",
+      "roc_auc": 1.0,
+      "pauc_max_fpr_0_1": 1.0,
+      "train_normal_clips": 45,
+      "test_normal_clips": 20,
+      "test_abnormal_clips": 20,
+      "threshold_p95": 6.334
+    },
+    "pump": {
+      "dataset_source": "Physics-Simulated Industrial Corpus (MIMII-compatible 0dB SNR)",
+      "roc_auc": 1.0,
+      "pauc_max_fpr_0_1": 1.0,
+      "train_normal_clips": 45,
+      "test_normal_clips": 20,
+      "test_abnormal_clips": 20,
+      "threshold_p95": 6.586
+    },
+    "bearing": {
+      "dataset_source": "Physics-Simulated Industrial Corpus (MIMII-compatible 0dB SNR)",
+      "roc_auc": 1.0,
+      "pauc_max_fpr_0_1": 1.0,
+      "train_normal_clips": 45,
+      "test_normal_clips": 20,
+      "test_abnormal_clips": 20,
+      "threshold_p95": 6.399
+    }
+  }
+}
