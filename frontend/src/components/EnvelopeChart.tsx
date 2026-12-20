@@ -16,11 +16,11 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
   const peaks = dsp?.envelope_peaks_hz ?? [];
   const bands = dsp?.kurtosis_by_band ?? [];
 
-  const svgW = 460;
+  const svgW = 420;
   const svgH = 156;
-  const padL = 36;
-  const padR = 14;
-  const padT = 20;
+  const padL = 34;
+  const padR = 12;
+  const padT = 22;
   const padB = 24;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
@@ -42,38 +42,41 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
   const thresholdPct = Math.min(100, (FAULT_KURTOSIS_THRESHOLD / maxKurtScale) * 100);
 
   return (
-    <div className="rounded-xl border border-panel-border bg-panel p-4 flex flex-col gap-4">
-      {/* Hilbert Envelope Spectrum */}
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col gap-4 shadow-sm">
+      {/* Repeating Knocks / Impacts (Hilbert Envelope Spectrum) */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Waves className="w-4 h-4 text-spectral" />
-            <h3 className="text-sm font-semibold text-slate-100">Hilbert Envelope Spectrum</h3>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <Waves className="w-4 h-4 text-sky-600" />
+              <h3 className="text-sm font-extrabold text-slate-900">Repeating Knocks per Second</h3>
+            </div>
+            <p className="text-xs font-medium text-slate-500">
+              Hilbert Envelope Spectrum (10–300 Hz)
+            </p>
           </div>
-          {dsp && (
-            <span className="text-xs font-mono text-slate-300">
-              {peaks.length > 0
-                ? `Peaks: ${peaks.slice(0, 3).map((p) => `${p} Hz`).join(", ")}`
-                : "No repeating impact peaks"}
+          {dsp && peaks.length > 0 && (
+            <span className="text-xs font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
+              {peaks[0]} Hz
             </span>
           )}
         </div>
 
         {loading ? (
-          <div className="h-[156px] rounded-lg border border-panel-border bg-obsidian/70 flex items-center justify-center text-sm text-slate-400">
-            Demodulating envelope…
+          <div className="h-[156px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-sm font-medium text-slate-500">
+            Checking for repeating knocks…
           </div>
         ) : !dsp ? (
-          <div className="h-[156px] rounded-lg border border-dashed border-panel-border bg-obsidian/70 flex items-center justify-center text-sm text-slate-400">
-            Repeating impact frequencies appear here (10–300 Hz)
+          <div className="h-[156px] rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-sm font-medium text-slate-500">
+            Repeating impact spikes appear here
           </div>
         ) : (
-          <div className="rounded-lg border border-panel-border bg-obsidian p-1.5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-1.5">
             <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-[156px] block">
               <defs>
-                <linearGradient id="envFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.02" />
+                <linearGradient id="envFillLight" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0284C7" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#0284C7" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -84,14 +87,14 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
                     y1={toY(v)}
                     x2={svgW - padR}
                     y2={toY(v)}
-                    stroke="#1E293B"
+                    stroke="#CBD5E1"
                     strokeDasharray="3,3"
                   />
                   <text
                     x={padL - 6}
                     y={toY(v) + 4}
                     textAnchor="end"
-                    fill="#94A3B8"
+                    fill="#475569"
                     fontSize="11"
                     fontFamily="JetBrains Mono, monospace"
                   >
@@ -106,7 +109,7 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
                   x={toX(hz)}
                   y={svgH - 5}
                   textAnchor="middle"
-                  fill="#94A3B8"
+                  fill="#475569"
                   fontSize="11"
                   fontFamily="JetBrains Mono, monospace"
                 >
@@ -114,13 +117,13 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
                 </text>
               ))}
 
-              {areaPoints && <polygon points={areaPoints} fill="url(#envFill)" />}
+              {areaPoints && <polygon points={areaPoints} fill="url(#envFillLight)" />}
               {polylinePoints && (
                 <polyline
                   points={polylinePoints}
                   fill="none"
-                  stroke="#38BDF8"
-                  strokeWidth="2"
+                  stroke="#0284C7"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
                 />
               )}
@@ -144,18 +147,18 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
                       y1={y}
                       x2={x}
                       y2={padT + plotH}
-                      stroke="#EF4444"
+                      stroke="#DC2626"
                       strokeWidth="1.25"
                       strokeDasharray="3,2"
                     />
-                    <circle cx={x} cy={y} r="4" fill="#EF4444" stroke="#0B0F14" strokeWidth="1.5" />
+                    <circle cx={x} cy={y} r="4.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.5" />
                     <text
                       x={x}
-                      y={Math.max(12, y - 7)}
+                      y={Math.max(13, y - 7)}
                       textAnchor="middle"
-                      fill="#FCA5A5"
+                      fill="#B91C1C"
                       fontSize="11"
-                      fontWeight="600"
+                      fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
                     >
                       {pk} Hz
@@ -168,51 +171,52 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
         )}
       </div>
 
-      {/* Frequency Band Spectral Kurtosis with visual 5.5 threshold line */}
+      {/* Impact Sharpness by Pitch Band (Spectral Kurtosis) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-spectral" />
-            <h3 className="text-sm font-semibold text-slate-100">Spectral Kurtosis by Band</h3>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4 text-sky-600" />
+              <h3 className="text-sm font-extrabold text-slate-900">Impact Sharpness by Pitch</h3>
+            </div>
+            <p className="text-xs font-medium text-slate-500">
+              Spectral Kurtosis · red line = 5.5 fault level
+            </p>
           </div>
-          <span className="text-xs text-slate-400">
-            Fault line: <span className="font-mono text-red-300">5.5</span>
-          </span>
         </div>
 
         {bands.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 pt-0.5">
             {bands.map((b) => {
               const pct = Math.min(100, (b.kurtosis / maxKurtScale) * 100);
               const isHigh = b.kurtosis >= FAULT_KURTOSIS_THRESHOLD;
               const isWarn = b.kurtosis >= 4.2 && b.kurtosis < FAULT_KURTOSIS_THRESHOLD;
               const barColor = isHigh
-                ? "bg-red-500"
+                ? "bg-red-600"
                 : isWarn
-                ? "bg-amber-400"
-                : "bg-sky-400/80";
+                ? "bg-amber-500"
+                : "bg-sky-600";
 
               return (
                 <div
                   key={b.band}
-                  className="grid grid-cols-[84px_1fr_44px] items-center gap-2.5 text-xs"
+                  className="grid grid-cols-[80px_1fr_42px] items-center gap-2.5 text-xs"
                 >
-                  <span className="text-slate-300 font-mono">{b.band}</span>
-                  <div className="relative h-3 rounded-full bg-obsidian border border-panel-border overflow-hidden">
+                  <span className="text-slate-700 font-mono font-semibold">{b.band}</span>
+                  <div className="relative h-3.5 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${barColor}`}
                       style={{ width: `${pct}%` }}
                     />
-                    {/* Visual 5.5 fault threshold line */}
                     <div
                       style={{ left: `${thresholdPct}%` }}
-                      title="Fault threshold (5.5)"
-                      className="absolute top-0 bottom-0 w-[2px] bg-red-400/80"
+                      title="Fault line (5.5)"
+                      className="absolute top-0 bottom-0 w-[2px] bg-red-600"
                     />
                   </div>
                   <span
-                    className={`text-right font-mono font-semibold ${
-                      isHigh ? "text-red-400" : isWarn ? "text-amber-300" : "text-slate-200"
+                    className={`text-right font-mono font-bold ${
+                      isHigh ? "text-red-700" : isWarn ? "text-amber-700" : "text-slate-800"
                     }`}
                   >
                     {b.kurtosis.toFixed(1)}
@@ -222,8 +226,8 @@ export const EnvelopeChart: React.FC<EnvelopeChartProps> = ({ result, loading })
             })}
           </div>
         ) : (
-          <div className="text-xs text-slate-400 py-2">
-            Kurtosis bands appear after scanning a recording.
+          <div className="text-xs font-medium text-slate-500 py-2">
+            Pitch sharpness bars appear after checking a sound.
           </div>
         )}
       </div>

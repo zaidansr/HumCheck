@@ -6,7 +6,10 @@
 
 ## Try HumCheck (Zero Commands)
 
-### Option 1 — Double-Click on Windows
+### Option 1 — Open on Your Phone (GitHub Pages PWA)
+Open **https://zaidansr.github.io/HumCheck/** on your phone (or PC) and tap **Get App** to add HumCheck straight to your Home Screen — works over HTTPS with your phone's microphone and runs offline in the shop.
+
+### Option 2 — Double-Click on Windows
 Double-click **`launch_humcheck.bat`** in the repo folder.
 - Reuses an already-running HumCheck server if open.
 - Otherwise starts the unified FastAPI + compiled React server, waits until `/api/health` is ready, and opens **`http://127.0.0.1:8000`** automatically — no terminal commands, no Node/Vite needed.

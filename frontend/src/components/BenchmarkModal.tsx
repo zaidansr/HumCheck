@@ -23,130 +23,107 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({ open, onClose, h
   );
 
   return (
-    <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center">
-      <div className="w-full rounded-t-3xl border-t border-panel-border bg-panel shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]">
+    <div className="absolute inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end justify-center">
+      <div className="w-full rounded-t-3xl border-t border-slate-200 bg-white text-slate-900 shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]">
         <div className="pt-2.5 pb-1 flex justify-center">
-          <div className="w-10 h-1 rounded-full bg-slate-700" />
+          <div className="w-10 h-1.5 rounded-full bg-slate-300" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-panel-border">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
           <div className="flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-spectral" />
-            <h2 className="text-base font-semibold text-slate-100">Model Card &amp; Validation</h2>
+            <Cpu className="w-4 h-4 text-sky-600" />
+            <h2 className="text-base font-extrabold text-slate-900">
+              How It Works &amp; Validation
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg"
+            className="text-slate-500 hover:text-slate-900 p-1.5 rounded-lg"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[78dvh] overflow-y-auto">
-          {/* Honest Evaluation Condition Callout */}
-          <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-spectral shrink-0 mt-0.5" />
-            <div className="space-y-1 text-sm">
-              <div className="font-semibold text-slate-100">
+        <div className="p-5 space-y-4 max-h-[75dvh] overflow-y-auto">
+          {/* Honest Evaluation Callout */}
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3.5 flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
+            <div className="space-y-1 text-xs">
+              <div className="font-extrabold text-slate-900 text-sm">
                 {isSynthetic
                   ? `Synthetic Physics Validation · ${totalTestClips} held-out clips`
                   : `Industrial Dataset Validation · ${totalTestClips} held-out clips`}
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-slate-700 leading-relaxed">
                 {isSynthetic
-                  ? "These scores verify pipeline separation on physics-simulated bearing, cavitation, and unbalance faults. They serve as a prototype sanity check — real-world field accuracy is not claimed from synthetic data. Run backend/train_mimii.py on real MIMII WAVs to evaluate on factory recordings."
-                  : "Evaluated on held-out normal and anomalous recordings with models trained strictly on normal audio."}
+                  ? "Verifies separation on physics-simulated bearing, cavitation, and unbalance faults. Prototype sanity check — real-world field accuracy is not claimed from synthetic data."
+                  : "Evaluated on held-out normal and faulty recordings with models trained strictly on normal sound."}
               </p>
             </div>
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-obsidian border border-panel-border p-3.5">
-              <div className="text-xs text-slate-400">Mean ROC-AUC</div>
-              <div className="text-2xl font-mono font-bold text-slate-100 mt-1">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <div className="text-xs font-semibold text-slate-500">ROC-AUC</div>
+              <div className="text-xl font-mono font-extrabold text-slate-900 mt-0.5">
                 {metrics?.mean_roc_auc !== undefined ? metrics.mean_roc_auc.toFixed(2) : "—"}
               </div>
             </div>
-            <div className="rounded-xl bg-obsidian border border-panel-border p-3.5">
-              <div className="text-xs text-slate-400">Mean pAUC (FPR ≤ 0.1)</div>
-              <div className="text-2xl font-mono font-bold text-slate-100 mt-1">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <div className="text-xs font-semibold text-slate-500">pAUC (0.1)</div>
+              <div className="text-xl font-mono font-extrabold text-slate-900 mt-0.5">
                 {metrics?.mean_pauc !== undefined ? metrics.mean_pauc.toFixed(2) : "—"}
               </div>
             </div>
-            <div className="rounded-xl bg-obsidian border border-panel-border p-3.5">
-              <div className="text-xs text-slate-400">Backend inference (CPU)</div>
-              <div className="text-2xl font-mono font-bold text-slate-100 mt-1">
-                {metrics?.avg_inference_ms !== undefined ? `${metrics.avg_inference_ms} ms` : "—"}
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <div className="text-xs font-semibold text-slate-500">CPU Speed</div>
+              <div className="text-xl font-mono font-extrabold text-slate-900 mt-0.5">
+                {metrics?.avg_inference_ms !== undefined ? `${metrics.avg_inference_ms}ms` : "—"}
               </div>
             </div>
           </div>
 
-          {/* Per-Machine Table */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium text-slate-400">
-              Per-profile held-out split (trained strictly on normal audio)
-            </h3>
-            <div className="rounded-xl border border-panel-border overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-obsidian text-slate-400">
-                  <tr>
-                    <th className="px-3.5 py-2.5 font-medium">Profile</th>
-                    <th className="px-3.5 py-2.5 font-medium">ROC-AUC</th>
-                    <th className="px-3.5 py-2.5 font-medium">Train / Test</th>
-                    <th className="px-3.5 py-2.5 font-medium">Dataset source</th>
+          {/* Per-Profile Table */}
+          <div className="rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600">
+                <tr>
+                  <th className="px-3 py-2 font-bold">Profile</th>
+                  <th className="px-3 py-2 font-bold">AUC</th>
+                  <th className="px-3 py-2 font-bold">Split</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {machineList.map(([mtype, m]) => (
+                  <tr key={mtype}>
+                    <td className="px-3 py-2 font-bold text-slate-900 capitalize">{mtype}</td>
+                    <td className="px-3 py-2 font-mono font-bold text-slate-900">
+                      {m.roc_auc.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-slate-600">
+                      {m.train_normal_clips}N / {m.test_normal_clips}N+{m.test_abnormal_clips}A
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-panel-border">
-                  {machineList.map(([mtype, m]) => (
-                    <tr key={mtype} className="hover:bg-obsidian/40">
-                      <td className="px-3.5 py-2.5 text-slate-100 font-semibold capitalize">
-                        {mtype}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-slate-100 font-semibold">
-                        {m.roc_auc.toFixed(2)}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-mono text-slate-300">
-                        {m.train_normal_clips}N / {m.test_normal_clips}N+{m.test_abnormal_clips}A
-                      </td>
-                      <td className="px-3.5 py-2.5 text-slate-400">{m.dataset_source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {/* Clear Division of Labor: ML vs Physics DSP */}
-          <div className="rounded-xl bg-obsidian border border-panel-border p-4 space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <Layers className="w-4 h-4 text-spectral" />
-              Why Dual-Engine (Unsupervised ML + Physics DSP)
+          {/* Dual Engine Summary */}
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+              <Layers className="w-4 h-4 text-sky-600" />
+              Dual-Engine Design
             </div>
-            <p className="text-sm text-slate-200 font-medium">
-              Unsupervised ML decides <em>whether</em> the machine is abnormal (zero failure labels
-              needed). Mechanical Physics DSP explains <em>what</em> is failing.
+            <p className="text-xs font-bold text-slate-800 leading-relaxed">
+              Unsupervised ML decides <em>whether</em> the machine sounds abnormal (trained only on
+              healthy sound). Mechanical Physics DSP explains <em>what</em> is failing.
             </p>
-            <div className="text-xs text-slate-400 space-y-1.5 leading-relaxed">
-              <p>
-                <strong className="text-slate-200">Active Backbone:</strong>{" "}
-                <span className="font-mono text-sky-300">{health?.backbone ?? "Loading…"}</span>
-              </p>
-              <p>
-                <strong className="text-slate-200">Engine A (Anomaly Detection):</strong> Extracts
-                noise-robust PCEN + Log-Mel + MFCC/Delta + Spectral Contrast embeddings (or optional
-                frozen <span className="font-mono">MIT/ast-finetuned-audioset</span>), then scores
-                distance from the normal memory bank via shrinkage-regularized{" "}
-                <span className="font-mono">LedoitWolf Mahalanobis</span> (65%) +{" "}
-                <span className="font-mono">k-NN Cosine</span> (35%).
-              </p>
-              <p>
-                <strong className="text-slate-200">Engine B (Fault Explanation):</strong> 4-band
-                Butterworth Fast Kurtogram sweep isolates structural resonance bands;{" "}
-                <span className="font-mono">scipy.signal.hilbert()</span> envelope demodulation +
-                FFT exposes repeating 10–300 Hz mechanical impact frequencies.
-              </p>
-            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              <strong className="text-slate-900">Backbone:</strong>{" "}
+              <span className="font-mono">{health?.backbone ?? "Loading…"}</span>
+            </p>
           </div>
         </div>
       </div>

@@ -1,6 +1,21 @@
 /**
- * Typed FastAPI client for HumCheck backend.
+ * Typed HumCheck API client with automatic on-device fallback.
+ *
+ * - When running alongside FastAPI (launch_humcheck.bat / Docker / VITE_API_BASE),
+ *   uses the full Python LedoitWolf Mahalanobis + SciPy backend.
+ * - When hosted statically on GitHub Pages (no Python server), seamlessly runs
+ *   the on-device Web Audio DSP engine so phones work 100% offline with zero setup.
  */
+
+import {
+  clientAnalyzeBlob,
+  clientCalibrate,
+  clientGetHealth,
+  clientGetImpact,
+  clientGetProfiles,
+  clientGetSamples,
+  clientLogImpact,
+} from "./clientEngine";
 
 export interface KurtosisBand {
   band: string;
@@ -131,6 +146,27 @@ export interface ImpactLedger {
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
 
+let backendAvailable: boolean | null = null;
+let cachedSamples: SampleClip[] | null = null;
+
+async function isBackendReachable(): Promise<boolean> {
+  if (backendAvailable !== null) return backendAvailable;
+  try {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 1500);
+    const res = await fetch(`${API_BASE}/api/health`, { signal: ctrl.signal });
+    window.clearTimeout(timer);
+    if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
+      backendAvailable = true;
+      return true;
+    }
+  } catch {
+    // static hosting (GitHub Pages) or offline
+  }
+  backendAvailable = false;
+  return false;
+}
+
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -138,7 +174,7 @@ async function handleJson<T>(res: Response): Promise<T> {
       const body = await res.json();
       if (body?.detail) detail = String(body.detail);
     } catch {
-      // ignore non-json error body
+      // ignore
     }
     throw new Error(detail);
   }
@@ -146,25 +182,39 @@ async function handleJson<T>(res: Response): Promise<T> {
 }
 
 export function resolveApiUrl(path: string): string {
+  if (path.startsWith("./") || path.startsWith("http") || path.startsWith("blob:")) {
+    return path;
+  }
   return `${API_BASE}${path}`;
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE}/api/health`);
-  return handleJson<HealthResponse>(res);
+  if (await isBackendReachable()) {
+    const res = await fetch(`${API_BASE}/api/health`);
+    return handleJson<HealthResponse>(res);
+  }
+  return clientGetHealth();
 }
 
 export async function fetchSamples(): Promise<SampleClip[]> {
-  const res = await fetch(`${API_BASE}/api/samples`);
-  return handleJson<SampleClip[]>(res);
+  if (await isBackendReachable()) {
+    const res = await fetch(`${API_BASE}/api/samples`);
+    cachedSamples = await handleJson<SampleClip[]>(res);
+    return cachedSamples;
+  }
+  cachedSamples = await clientGetSamples();
+  return cachedSamples;
 }
 
 export async function fetchProfiles(): Promise<{
   builtin: MachineProfile[];
   custom: MachineProfile[];
 }> {
-  const res = await fetch(`${API_BASE}/api/profiles`);
-  return handleJson(res);
+  if (await isBackendReachable()) {
+    const res = await fetch(`${API_BASE}/api/profiles`);
+    return handleJson(res);
+  }
+  return clientGetProfiles();
 }
 
 export async function analyzeSample(params: {
@@ -172,14 +222,28 @@ export async function analyzeSample(params: {
   machineType: string;
   customProfileId?: string | null;
 }): Promise<AnalysisResponse> {
-  const fd = new FormData();
-  fd.append("sample_id", params.sampleId);
-  fd.append("machine_type", params.machineType);
-  if (params.customProfileId) {
-    fd.append("custom_profile_id", params.customProfileId);
+  if (await isBackendReachable()) {
+    const fd = new FormData();
+    fd.append("sample_id", params.sampleId);
+    fd.append("machine_type", params.machineType);
+    if (params.customProfileId) {
+      fd.append("custom_profile_id", params.customProfileId);
+    }
+    const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: fd });
+    return handleJson<AnalysisResponse>(res);
   }
-  const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: fd });
-  return handleJson<AnalysisResponse>(res);
+
+  const samples = cachedSamples ?? (await clientGetSamples());
+  const sample = samples.find((s) => s.id === params.sampleId);
+  if (!sample) throw new Error(`Sample '${params.sampleId}' not found`);
+  const wavRes = await fetch(sample.audio_url);
+  const blob = await wavRes.blob();
+  return clientAnalyzeBlob({
+    blob,
+    label: sample.label,
+    machineType: params.machineType,
+    customProfileId: params.customProfileId,
+  });
 }
 
 export async function analyzeFile(params: {
@@ -188,43 +252,59 @@ export async function analyzeFile(params: {
   machineType: string;
   customProfileId?: string | null;
 }): Promise<AnalysisResponse> {
-  const fd = new FormData();
-  fd.append("file", params.file, params.filename);
-  fd.append("machine_type", params.machineType);
-  if (params.customProfileId) {
-    fd.append("custom_profile_id", params.customProfileId);
+  if (await isBackendReachable()) {
+    const fd = new FormData();
+    fd.append("file", params.file, params.filename);
+    fd.append("machine_type", params.machineType);
+    if (params.customProfileId) {
+      fd.append("custom_profile_id", params.customProfileId);
+    }
+    const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: fd });
+    return handleJson<AnalysisResponse>(res);
   }
-  const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: fd });
-  return handleJson<AnalysisResponse>(res);
+
+  return clientAnalyzeBlob({
+    blob: params.file,
+    label: params.filename,
+    machineType: params.machineType,
+    customProfileId: params.customProfileId,
+  });
 }
 
 export async function calibrateProfile(params: {
   name: string;
   machineType: string;
   clips: Array<{ blob: Blob; filename: string }>;
-}): Promise<{
-  profile_id: string;
-  name: string;
-  machine_type: string;
-  baseline_stats: {
-    n_clips: number;
-    n_windows: number;
-    threshold_p95: number;
-    mahal_median: number;
-  };
-  ready: boolean;
-}> {
-  const fd = new FormData();
-  fd.append("name", params.name);
-  fd.append("machine_type", params.machineType);
-  params.clips.forEach((c) => fd.append("files", c.blob, c.filename));
-  const res = await fetch(`${API_BASE}/api/calibrate`, { method: "POST", body: fd });
-  return handleJson(res);
+}) {
+  if (await isBackendReachable()) {
+    const fd = new FormData();
+    fd.append("name", params.name);
+    fd.append("machine_type", params.machineType);
+    params.clips.forEach((c) => fd.append("files", c.blob, c.filename));
+    const res = await fetch(`${API_BASE}/api/calibrate`, { method: "POST", body: fd });
+    return handleJson<{
+      profile_id: string;
+      name: string;
+      machine_type: string;
+      baseline_stats: {
+        n_clips: number;
+        n_windows: number;
+        threshold_p95: number;
+        mahal_median: number;
+      };
+      ready: boolean;
+    }>(res);
+  }
+
+  return clientCalibrate(params);
 }
 
 export async function fetchImpact(): Promise<ImpactLedger> {
-  const res = await fetch(`${API_BASE}/api/impact`);
-  return handleJson<ImpactLedger>(res);
+  if (await isBackendReachable()) {
+    const res = await fetch(`${API_BASE}/api/impact`);
+    return handleJson<ImpactLedger>(res);
+  }
+  return clientGetImpact();
 }
 
 export async function logRepairImpact(payload: {
@@ -234,10 +314,13 @@ export async function logRepairImpact(payload: {
   co2_kg: number;
   dollars_saved: number;
 }): Promise<ImpactLedger> {
-  const res = await fetch(`${API_BASE}/api/impact`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return handleJson<ImpactLedger>(res);
+  if (await isBackendReachable()) {
+    const res = await fetch(`${API_BASE}/api/impact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return handleJson<ImpactLedger>(res);
+  }
+  return clientLogImpact(payload);
 }

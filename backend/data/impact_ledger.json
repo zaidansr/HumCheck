@@ -1,7 +1,17 @@
 {
-  "repairs_logged": 0,
-  "total_ewaste_prevented_kg": 0.0,
-  "total_co2_prevented_kg": 0.0,
-  "total_dollars_saved_usd": 0,
-  "recent_logs": []
+  "repairs_logged": 1,
+  "total_ewaste_prevented_kg": 22.0,
+  "total_co2_prevented_kg": 68.0,
+  "total_dollars_saved_usd": 462.0,
+  "recent_logs": [
+    {
+      "id": "fd341504",
+      "timestamp_utc": "2026-12-20T04:45:06.107428+00:00",
+      "machine_type": "pump",
+      "fault_type": "Pump Cavitation / Broadband Impeller Grinding",
+      "ewaste_kg": 22.0,
+      "co2_kg": 68.0,
+      "dollars_saved": 462.0
+    }
+  ]
 }

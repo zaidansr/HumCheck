@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #070a0e;
-    color: #f1f5f9;
+    background-color: #e5e9f0;
+    color: #0f172a;
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -19,15 +19,14 @@
   scrollbar-width: none;
 }
 
-/* Precision telemetry scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b0f14;
+  background: #f4f6f8;
 }
 ::-webkit-scrollbar-thumb {
-  background: #243044;
+  background: #cbd5e1;
   border-radius: 3px;
 }

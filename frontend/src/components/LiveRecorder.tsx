@@ -79,7 +79,7 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
     chunksRef.current = [];
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Microphone API requires HTTPS or localhost.");
+      setError("Microphone needs HTTPS or localhost.");
       return;
     }
 
@@ -132,18 +132,18 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
         analyser.getByteTimeDomainData(dataArray);
         const w = canvas.width;
         const h = canvas.height;
-        c2d.fillStyle = "#0B0F14";
+        c2d.fillStyle = "#F8FAFC";
         c2d.fillRect(0, 0, w, h);
 
-        c2d.strokeStyle = "rgba(56, 189, 248, 0.14)";
+        c2d.strokeStyle = "#CBD5E1";
         c2d.lineWidth = 1;
         c2d.beginPath();
         c2d.moveTo(0, h / 2);
         c2d.lineTo(w, h / 2);
         c2d.stroke();
 
-        c2d.strokeStyle = "#38BDF8";
-        c2d.lineWidth = 2.2;
+        c2d.strokeStyle = "#0284C7";
+        c2d.lineWidth = 2.5;
         c2d.beginPath();
         const sliceWidth = w / dataArray.length;
         let x = 0;
@@ -167,7 +167,7 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
       setIsRecording(false);
       setError(
         err instanceof Error
-          ? `Mic access denied or unavailable: ${err.message}`
+          ? `Mic blocked or unavailable: ${err.message}`
           : "Could not access microphone."
       );
     }
@@ -182,35 +182,35 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
           type="button"
           disabled={disabled}
           onClick={isRecording ? finishRecording : startRecording}
-          className={`w-full rounded-2xl py-5 px-4 flex flex-col items-center justify-center gap-2.5 border transition-all active:scale-[0.98] ${
+          className={`w-full rounded-2xl py-5 px-4 flex flex-col items-center justify-center gap-3 border-2 transition-all active:scale-[0.98] shadow-sm ${
             isRecording
-              ? "bg-red-500/15 border-red-500/60 text-red-200"
-              : "bg-sky-500/15 border-sky-400/60 text-slate-100 hover:bg-sky-500/20"
-          } disabled:opacity-40`}
+              ? "bg-red-600 border-red-700 text-white"
+              : "bg-sky-600 hover:bg-sky-700 border-sky-700 text-white"
+          } disabled:opacity-45`}
         >
           <div
             className={`w-16 h-16 rounded-full flex items-center justify-center border-2 transition-all ${
               isRecording
-                ? "bg-red-500/25 border-red-400 animate-pulse"
-                : "bg-sky-500/20 border-sky-400"
+                ? "bg-white/20 border-white animate-pulse"
+                : "bg-white/15 border-white/70"
             }`}
           >
             {isRecording ? (
-              <Square className="w-6 h-6 fill-red-400 text-red-400" />
+              <Square className="w-6 h-6 fill-white text-white" />
             ) : (
-              <Mic className="w-7 h-7 text-sky-300" />
+              <Mic className="w-8 h-8 text-white" />
             )}
           </div>
           <div className="text-center">
-            <div className="text-base font-semibold">
+            <div className="text-lg font-extrabold tracking-tight">
               {isRecording
                 ? `Listening… ${elapsed.toFixed(1)}s / ${durationSec}s`
                 : label ?? `Tap to Listen (${durationSec}s)`}
             </div>
-            <div className="text-xs text-slate-400 mt-0.5">
+            <div className="text-xs font-medium text-white/90 mt-0.5">
               {isRecording
-                ? "Tap again to analyze early"
-                : "Hold phone near motor, fan, or pump housing"}
+                ? "Tap again to stop & check now"
+                : "Hold phone near the running machine"}
             </div>
           </div>
         </button>
@@ -219,48 +219,48 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
           type="button"
           disabled={disabled}
           onClick={isRecording ? finishRecording : startRecording}
-          className={`w-full flex items-center justify-center gap-2.5 rounded-xl font-semibold transition-all border min-h-[44px] active:scale-[0.99] ${
-            compact ? "px-3 py-2.5 text-xs" : "px-4 py-3 text-sm"
+          className={`w-full flex items-center justify-center gap-2.5 rounded-xl font-bold transition-all border-2 min-h-[48px] active:scale-[0.99] ${
+            compact ? "px-3 py-2.5 text-sm" : "px-4 py-3 text-sm"
           } ${
             isRecording
-              ? "bg-red-500/15 border-red-500/60 text-red-200"
-              : "bg-sky-500/15 border-sky-400/50 text-sky-100 hover:bg-sky-500/25"
-          } disabled:opacity-40`}
+              ? "bg-red-600 border-red-700 text-white"
+              : "bg-sky-600 hover:bg-sky-700 border-sky-700 text-white"
+          } disabled:opacity-45`}
         >
           {isRecording ? (
             <>
-              <Square className="w-4 h-4 fill-red-400 text-red-400" />
+              <Square className="w-4 h-4 fill-white text-white" />
               <span className="font-mono">
                 {elapsed.toFixed(1)}s / {durationSec}s — Stop
               </span>
             </>
           ) : (
             <>
-              <Mic className="w-4 h-4 text-sky-400" />
-              <span>{label ?? `Record Live (${durationSec}s)`}</span>
+              <Mic className="w-4 h-4 text-white" />
+              <span>{label ?? `Record Sound (${durationSec}s)`}</span>
             </>
           )}
         </button>
       )}
 
       {isRecording && (
-        <div className="rounded-xl border border-sky-500/30 bg-obsidian p-2.5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono text-sky-300">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
             <span className="flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5 animate-pulse text-red-400" />
-              Live 16 kHz capture
+              <Radio className="w-3.5 h-3.5 animate-pulse text-red-600" />
+              Recording sound…
             </span>
-            <span>{Math.round(progressPct)}%</span>
+            <span className="font-mono">{Math.round(progressPct)}%</span>
           </div>
           <canvas
             ref={canvasRef}
-            width={380}
-            height={compact ? 56 : 72}
-            className="w-full rounded-lg bg-obsidian block"
+            width={360}
+            height={compact ? 56 : 70}
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 block"
           />
-          <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+          <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-sky-400 transition-all duration-75"
+              className="h-full bg-sky-600 transition-all duration-75"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -268,7 +268,7 @@ export const LiveRecorder: React.FC<LiveRecorderProps> = ({
       )}
 
       {error && (
-        <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+        <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5">
           {error}
         </p>
       )}

@@ -7,23 +7,23 @@ interface SpectrogramViewProps {
   loading: boolean;
 }
 
-/** Map normalized intensity [0, 1] to precision acoustic inferno/cyan-amber RGB. */
+/** High-contrast daylight-friendly spectrogram color scale (clean blue -> amber -> red). */
 function colorMap(v: number): [number, number, number] {
   const x = Math.max(0, Math.min(1, v));
-  if (x < 0.25) {
-    const t = x / 0.25;
-    return [Math.round(11 + t * 12), Math.round(15 + t * 35), Math.round(24 + t * 72)];
+  if (x < 0.3) {
+    const t = x / 0.3;
+    return [Math.round(241 - t * 90), Math.round(245 - t * 40), Math.round(249 - t * 10)];
   }
-  if (x < 0.55) {
-    const t = (x - 0.25) / 0.3;
-    return [Math.round(23 + t * 33), Math.round(50 + t * 139), Math.round(96 + t * 152)];
+  if (x < 0.65) {
+    const t = (x - 0.3) / 0.35;
+    return [Math.round(151 - t * 135), Math.round(205 - t * 73), Math.round(239 - t * 40)];
   }
-  if (x < 0.8) {
-    const t = (x - 0.55) / 0.25;
-    return [Math.round(56 + t * 189), Math.round(189 - t * 31), Math.round(248 - t * 237)];
+  if (x < 0.85) {
+    const t = (x - 0.65) / 0.2;
+    return [Math.round(16 + t * 225), Math.round(132 + t * 26), Math.round(199 - t * 185)];
   }
-  const t = (x - 0.8) / 0.2;
-  return [Math.round(245 + t * 10), Math.round(158 + t * 88), Math.round(11 + t * 210)];
+  const t = (x - 0.85) / 0.15;
+  return [Math.round(241 - t * 21), Math.round(158 - t * 120), Math.round(14 + t * 24)];
 }
 
 /** Convert Hz to normalized top fraction [0..1] on a librosa Mel axis (fmin=20, fmax=8000). */
@@ -46,9 +46,8 @@ const MEL_TICKS = [
 export const SpectrogramView: React.FC<SpectrogramViewProps> = ({ result, loading }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [canvasWidth, setCanvasWidth] = useState(640);
+  const [canvasWidth, setCanvasWidth] = useState(320);
 
-  // Track container width for crisp DPR-aware rendering without stretched text
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -73,8 +72,8 @@ export const SpectrogramView: React.FC<SpectrogramViewProps> = ({ result, loadin
 
     const nMels = spec.length;
     const nCols = spec[0].length;
-    const cssW = Math.max(200, canvasWidth);
-    const cssH = 230;
+    const cssW = Math.max(180, canvasWidth);
+    const cssH = 210;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.round(cssW * dpr);
@@ -110,18 +109,17 @@ export const SpectrogramView: React.FC<SpectrogramViewProps> = ({ result, loadin
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(offscreen, 0, 0, cssW, cssH);
 
-    // Highlight dominant resonance band on exact Mel coordinates
     const [lowHz, highHz] = result.physics_dsp.dominant_resonance_band_hz;
     const yTop = (hzToTopPercent(highHz) / 100) * cssH;
     const yBottom = (hzToTopPercent(lowHz) / 100) * cssH;
     const isFault = result.status !== "HEALTHY";
 
     ctx.save();
-    ctx.fillStyle = isFault ? "rgba(239, 68, 68, 0.16)" : "rgba(56, 189, 248, 0.09)";
+    ctx.fillStyle = isFault ? "rgba(220, 38, 38, 0.14)" : "rgba(2, 132, 199, 0.10)";
     ctx.fillRect(0, yTop, cssW, Math.max(4, yBottom - yTop));
 
-    ctx.strokeStyle = isFault ? "rgba(248, 113, 113, 0.9)" : "rgba(56, 189, 248, 0.65)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isFault ? "rgba(220, 38, 38, 0.9)" : "rgba(2, 132, 199, 0.8)";
+    ctx.lineWidth = 1.75;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
     ctx.moveTo(0, yTop);
@@ -138,45 +136,48 @@ export const SpectrogramView: React.FC<SpectrogramViewProps> = ({ result, loadin
     : 10;
 
   return (
-    <div className="rounded-xl border border-panel-border bg-panel p-4 flex flex-col gap-3">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col gap-3 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Activity className="w-4 h-4 text-spectral" />
-          <h3 className="text-sm font-semibold text-slate-100">Mel-Spectrogram</h3>
-          {result && (
-            <span className="text-xs font-mono text-slate-400">
-              {result.physics_dsp.duration_sec}s · 16 kHz
-            </span>
-          )}
+        <div>
+          <div className="flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-sky-600" />
+            <h3 className="text-sm font-extrabold text-slate-900">Where the Noise Is Loudest</h3>
+          </div>
+          <p className="text-xs font-medium text-slate-500">
+            Pitch over time (Mel-Spectrogram)
+          </p>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-          <span>-72 dB</span>
-          <div className="w-20 h-2 rounded-full bg-gradient-to-r from-[#0B0F18] via-[#38BDF8] via-70% to-[#FFF6DD]" />
-          <span>0 dB</span>
-        </div>
+        {result && (
+          <span className="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+            {result.physics_dsp.duration_sec}s
+          </span>
+        )}
       </div>
 
       {loading ? (
-        <div className="h-[230px] rounded-lg border border-panel-border bg-obsidian/70 flex items-center justify-center text-sm text-slate-400">
-          Rendering spectrogram…
+        <div className="h-[210px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-sm font-medium text-slate-500">
+          Drawing sound map…
         </div>
       ) : !result ? (
-        <div className="h-[230px] rounded-lg border border-dashed border-panel-border bg-obsidian/70 flex items-center justify-center text-sm text-slate-400">
-          Select a recording to view its frequency map
+        <div className="h-[210px] rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-sm font-medium text-slate-500">
+          Check a machine to see its sound map
         </div>
       ) : (
-        <div className="flex gap-2.5">
-          {/* Accurate Mel-scaled Y-axis ticks */}
-          <div className="relative h-[230px] w-12 shrink-0 select-none">
+        <div className="flex gap-2">
+          <div className="relative h-[210px] w-11 shrink-0 select-none">
             {MEL_TICKS.map((tick) => {
               const topPct = hzToTopPercent(tick.hz);
               const translate =
-                topPct <= 2 ? "translateY(0%)" : topPct >= 98 ? "translateY(-100%)" : "translateY(-50%)";
+                topPct <= 2
+                  ? "translateY(0%)"
+                  : topPct >= 98
+                  ? "translateY(-100%)"
+                  : "translateY(-50%)";
               return (
                 <span
                   key={tick.hz}
                   style={{ top: `${topPct}%`, transform: translate }}
-                  className="absolute right-0 text-xs font-mono text-slate-400 leading-none"
+                  className="absolute right-0 text-[11px] font-mono font-semibold text-slate-600 leading-none"
                 >
                   {tick.label}
                 </span>
@@ -185,30 +186,27 @@ export const SpectrogramView: React.FC<SpectrogramViewProps> = ({ result, loadin
           </div>
 
           <div className="flex-1 min-w-0">
-            <div ref={containerRef} className="relative w-full h-[230px]">
+            <div ref={containerRef} className="relative w-full h-[210px]">
               <canvas
                 ref={canvasRef}
-                className="w-full h-[230px] rounded-lg border border-panel-border block bg-obsidian"
+                className="w-full h-[210px] rounded-xl border border-slate-200 block bg-slate-50"
               />
-              {/* Crisp HTML overlay badge (never stretched or blurry) */}
               <div
-                style={{ top: `${Math.min(82, Math.max(4, bandTopPct + 2))}%` }}
-                className={`pointer-events-none absolute left-2.5 px-2.5 py-0.5 rounded text-xs font-mono font-semibold border backdrop-blur-sm ${
+                style={{ top: `${Math.min(80, Math.max(4, bandTopPct + 2))}%` }}
+                className={`pointer-events-none absolute left-2 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border shadow-sm ${
                   isFault
-                    ? "bg-obsidian/85 border-red-400/70 text-red-300"
-                    : "bg-obsidian/85 border-sky-400/60 text-sky-200"
+                    ? "bg-white/95 border-red-400 text-red-700"
+                    : "bg-white/95 border-sky-400 text-sky-800"
                 }`}
               >
-                {isFault ? "Anomaly band: " : "Resonance band: "}
+                {isFault ? "Problem zone: " : "Main zone: "}
                 {result.physics_dsp.dominant_resonance_band_label}
               </div>
             </div>
 
-            <div className="flex justify-between text-xs font-mono text-slate-400 mt-1.5 px-0.5">
+            <div className="flex justify-between text-[11px] font-mono font-semibold text-slate-500 mt-1.5 px-0.5">
               <span>0.0s</span>
-              <span>{(result.physics_dsp.duration_sec * 0.25).toFixed(1)}s</span>
               <span>{(result.physics_dsp.duration_sec * 0.5).toFixed(1)}s</span>
-              <span>{(result.physics_dsp.duration_sec * 0.75).toFixed(1)}s</span>
               <span>{result.physics_dsp.duration_sec.toFixed(1)}s</span>
             </div>
           </div>
