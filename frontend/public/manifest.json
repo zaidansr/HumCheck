@@ -1,6 +1,6 @@
 {
-  "name": "HumCheck — Machine Sound Checker",
-  "short_name": "HumCheck",
+  "name": "Stetho — Machine Sound Checker",
+  "short_name": "Stetho",
   "description": "Hold your phone near any fan, pump, or motor to spot worn parts before they break.",
   "start_url": "./",
   "scope": "./",

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
@@ -10,6 +9,7 @@ import {
   Mic,
   ShieldAlert,
 } from "lucide-react";
+import { StethoWordmark } from "./StethoLogo";
 
 interface OnboardingFlowProps {
   open: boolean;
@@ -25,12 +25,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ open, onComplete
     <div className="absolute inset-0 z-50 bg-white text-slate-900 flex flex-col justify-between p-5 pb-6">
       {/* Top Bar: Brand + Skip */}
       <div className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-sky-600 flex items-center justify-center">
-            <Activity className="w-4 h-4 text-white" />
-          </div>
-          <span className="text-base font-extrabold tracking-tight text-slate-900">HumCheck</span>
-        </div>
+        <StethoWordmark height={32} />
         <button
           type="button"
           onClick={() => onComplete({ startTab: "report" })}
@@ -53,7 +48,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ open, onComplete
                 Point, listen, spot the bad part
               </h2>
               <p className="text-base text-slate-600 leading-relaxed">
-                Record 5 seconds of video or sound near any running fan, pump, or motor. HumCheck
+                Record 5 seconds of video or sound near any running fan, pump, or motor. Stetho
                 hears worn parts and spots the machine model.
               </p>
             </div>
@@ -85,8 +80,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ open, onComplete
                 Clear green, yellow, red answers
               </h2>
               <p className="text-base text-slate-600 leading-relaxed">
-                Spot worn bearings, loose blades, or dry pumps early — before a $15 part ruins a
-                $300 machine.
+                Stetho flags worn bearings, loose blades, or dry pumps early — before a $15 part
+                ruins a $300 machine.
               </p>
             </div>
 

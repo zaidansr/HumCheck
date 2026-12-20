@@ -1,4 +1,4 @@
-# HumCheck Detached Server Launcher (Backend FastAPI + Frontend Vite/Node)
+# Stetho Detached Server Launcher (Backend FastAPI + Frontend Vite/Node)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LogDir = Join-Path $Root ".logs"
@@ -38,5 +38,5 @@ Start-Sleep -Seconds 2
 $health = Invoke-RestMethod http://127.0.0.1:8000/api/health
 $front = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5173/
 
-Write-Host "HumCheck Backend : http://127.0.0.1:8000 (status=$($health.status))"
-Write-Host "HumCheck Frontend: http://127.0.0.1:5173 (HTTP $($front.StatusCode))"
+Write-Host "Stetho Backend : http://127.0.0.1:8000 (status=$($health.status))"
+Write-Host "Stetho Frontend: http://127.0.0.1:5173 (HTTP $($front.StatusCode))"

@@ -106,7 +106,7 @@ export const CalibrateModal: React.FC<CalibrateModalProps> = ({
         <div className="p-5 space-y-4 max-h-[70dvh] overflow-y-auto">
           <p className="text-sm font-medium text-slate-600 leading-relaxed">
             Record <strong className="text-slate-900">2 or 3 short 4-second clips</strong> while
-            your machine is running normally. HumCheck will remember how it sounds and alert you if
+            your machine is running normally. Stetho will remember how it sounds and alert you if
             it ever develops a rattle, rub, or bad bearing.
           </p>
 

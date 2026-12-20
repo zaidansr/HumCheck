@@ -142,7 +142,7 @@ def map_diagnosis_and_impact(
             "fault_title": "Worn Bearing / Repeating High-Frequency Impact",
             "confidence": "High" if (kurt >= 6.5 and anomaly_score >= 65) else "Moderate",
             "plain_english_summary": (
-                f"Likely worn ball bearing or dry shaft bushing: HumCheck picked up {peak_note} "
+                f"Likely worn ball bearing or dry shaft bushing: Stetho picked up {peak_note} "
                 f"ringing inside the {dom_band} resonance band (kurtosis {kurt:.1f}, crest factor {crest:.2f}). "
                 f"Replacing this inexpensive wear part early prevents motor overheating and full unit replacement."
             ),

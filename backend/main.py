@@ -40,7 +40,7 @@ CUSTOM_PROFILES_FILE = DATA_DIR / "custom_profiles.json"
 IMPACT_LEDGER_FILE = DATA_DIR / "impact_ledger.json"
 
 app = FastAPI(
-    title="HumCheck Acoustic Diagnostic API",
+    title="Stetho Acoustic Diagnostic API",
     description="Zero-API-key, factory-noise-shielded acoustic machine-health diagnostics.",
     version="2.0.0",
 )
@@ -333,7 +333,7 @@ def log_impact(req: ImpactLogRequest) -> dict[str, Any]:
     return ledger
 
 
-# Serve built frontend directly so HumCheck runs as a single self-contained server on port 8000
+# Serve built frontend directly so Stetho runs as a single self-contained server on port 8000
 FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
 if FRONTEND_DIST.exists():
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")

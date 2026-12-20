@@ -1,4 +1,4 @@
-# Stop HumCheck detached backend (8000) and frontend (5173) servers
+# Stop Stetho detached backend (8000) and frontend (5173) servers
 foreach ($port in @(8000, 5173)) {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     foreach ($c in $conns) {

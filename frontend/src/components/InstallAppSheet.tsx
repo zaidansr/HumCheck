@@ -56,7 +56,7 @@ export const InstallAppSheet: React.FC<InstallAppSheetProps> = ({
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
           <div className="flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-sky-600" />
-            <h2 className="text-base font-extrabold text-slate-900">Get HumCheck on Your Phone</h2>
+            <h2 className="text-base font-extrabold text-slate-900">Get Stetho on Your Phone</h2>
           </div>
           <button
             type="button"
@@ -73,7 +73,7 @@ export const InstallAppSheet: React.FC<InstallAppSheetProps> = ({
               <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
               <div>
                 <div className="text-sm font-extrabold text-emerald-900">
-                  HumCheck is installed!
+                  Stetho is installed!
                 </div>
                 <div className="text-xs font-medium text-emerald-800">
                   You can open it anytime right from your phone&apos;s home screen — even offline.
@@ -83,7 +83,7 @@ export const InstallAppSheet: React.FC<InstallAppSheetProps> = ({
           ) : deferredPrompt ? (
             <div className="space-y-3">
               <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                Install HumCheck directly to your home screen. No App Store needed — works full
+                Install Stetho directly to your home screen. No App Store needed — works full
                 screen and offline in the shop.
               </p>
               <button
@@ -93,13 +93,13 @@ export const InstallAppSheet: React.FC<InstallAppSheetProps> = ({
                 className="w-full py-3.5 px-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-base font-extrabold flex items-center justify-center gap-2 min-h-[52px] shadow-sm active:scale-[0.99]"
               >
                 <Download className="w-5 h-5" />
-                <span>{installing ? "Installing…" : "Install HumCheck App"}</span>
+                <span>{installing ? "Installing…" : "Install Stetho App"}</span>
               </button>
             </div>
           ) : isIos ? (
             <div className="space-y-3">
               <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                Add HumCheck to your iPhone home screen in 2 quick taps (works offline):
+                Add Stetho to your iPhone home screen in 2 quick taps (works offline):
               </p>
               <div className="space-y-2">
                 <div className="flex items-center gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3">

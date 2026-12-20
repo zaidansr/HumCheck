@@ -1,24 +1,24 @@
-# HumCheck — Hear the Fault. Save the Machine.
+# Stetho — Hear the Fault. Save the Machine.
 
 > **Zero-hardware acoustic stethoscope & e-waste prevention web app** built for **Arbiter Hacks V1** (*Rethinking Waste* — 35 pts, *Best ML Usage*).
 
 ---
 
-## Try HumCheck (Zero Commands)
+## Try Stetho (Zero Commands)
 
 ### Option 1 — Open on Your Phone (GitHub Pages PWA)
-Open **https://zaidansr.github.io/HumCheck/** on your phone (or PC) and tap **Get App** to add HumCheck straight to your Home Screen — works over HTTPS with your phone's microphone and runs offline in the shop.
+Open **https://zaidansr.github.io/HumCheck/** on your phone (or PC) and tap **Get App** to add Stetho straight to your Home Screen — works over HTTPS with your phone's microphone and runs 100% offline in the shop.
 
 ### Option 2 — Double-Click on Windows
-Double-click **`launch_humcheck.bat`** in the repo folder.
-- Reuses an already-running HumCheck server if open.
+Double-click **`launch_stetho.bat`** in the repo folder.
+- Reuses an already-running Stetho server if open.
 - Otherwise starts the unified FastAPI + compiled React server, waits until `/api/health` is ready, and opens **`http://127.0.0.1:8000`** automatically — no terminal commands, no Node/Vite needed.
 
 ### Option 2 — Hosted HTTPS Link (Single Container)
 Deploy the included [`Dockerfile`](./Dockerfile) directly to **Hugging Face Spaces (Docker)** or **Render** for a single public **HTTPS** URL (HTTPS enables live smartphone/laptop microphone capture for judges):
 ```bash
-docker build -t humcheck .
-docker run -p 7860:7860 humcheck
+docker build -t stetho .
+docker run -p 7860:7860 stetho
 ```
 
 ---
@@ -27,7 +27,7 @@ docker run -p 7860:7860 humcheck
 
 Millions of household appliances, HVAC blowers, washing-machine pumps, and electric motors are discarded years before end-of-life because a cheap **$10–$25 wear part** (worn ball bearing, dry sleeve bushing, unbalanced blade, loose mount, or cavitating impeller) produces subtle abnormal noise weeks before catastrophic motor seizure.
 
-**HumCheck** lets anyone listen with a phone or laptop mic, catch early mechanical wear in under a second, inspect the acoustic proof, and see the **potential e-waste avoided** and **DIY repair vs. replacement savings** before throwing the machine away.
+**Stetho** lets anyone listen with a phone or laptop mic, catch early mechanical wear in under a second, inspect the acoustic proof, and see the **potential e-waste avoided** and **DIY repair vs. replacement savings** before throwing the machine away.
 
 ### Transparent Assumptions & Citations
 - **Appliance Mass & Embodied CO₂e Estimates:** Based on typical residential HVAC blower (~14.5 kg / $320), washer/utility pump (~22.0 kg / $480), and rotating motor (~18.0 kg / $390) lifecycle ranges from the **UN Global E-Waste Monitor** and **US EPA Sustainable Materials Management** electronics mass factors.

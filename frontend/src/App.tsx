@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   BookOpen,
   Check,
   Download,
@@ -49,6 +48,7 @@ import { CalibrateModal } from "./components/CalibrateModal";
 import { BenchmarkModal } from "./components/BenchmarkModal";
 import { OnboardingFlow } from "./components/OnboardingFlow";
 import { InstallAppSheet } from "./components/InstallAppSheet";
+import { StethoWordmark } from "./components/StethoLogo";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -57,7 +57,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 type MobileTab = "scan" | "report" | "signals" | "impact";
 
-const ONBOARDING_KEY = "humcheck_onboarded_v1";
+const ONBOARDING_KEY = "stetho_onboarded_v1";
 
 const MACHINE_GROUP_LABELS: Record<string, string> = {
   fan: "Fan / AC Blower",
@@ -217,7 +217,7 @@ export default function App() {
           } else if (!cancelled) {
             setConnecting(false);
             setError(
-              "HumCheck engine is not running yet. Double-click launch_humcheck.bat, then refresh."
+              "Stetho engine is not running yet. Double-click launch_stetho.bat, then refresh."
             );
           }
         }
@@ -376,20 +376,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* Clean White App Header */}
+          {/* Clean White App Header with Custom SVG Stetho Wordmark */}
           <header className="shrink-0 z-20 border-b border-slate-200 bg-white px-4 h-14 flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)] sm:pt-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-sky-600 flex items-center justify-center shrink-0 shadow-sm">
-                <Activity className="w-5 h-5 text-white" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-base font-extrabold tracking-tight text-slate-900 leading-none">
-                  HumCheck
-                </h1>
-                <p className="text-xs font-medium text-slate-500 truncate mt-0.5">
-                  Machine Sound Checker
-                </p>
-              </div>
+            <div className="flex items-center min-w-0">
+              <StethoWordmark height={30} />
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -429,7 +419,7 @@ export default function App() {
             {connecting && (
               <div className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-3 text-sm font-medium text-sky-900 flex items-center gap-2.5">
                 <div className="w-4 h-4 rounded-full border-2 border-sky-300 border-t-sky-600 animate-spin shrink-0" />
-                <span>Getting HumCheck ready…</span>
+                <span>Getting Stetho ready…</span>
               </div>
             )}
 
@@ -516,7 +506,7 @@ export default function App() {
                     </div>
                     {ambientNoiseBlob ? (
                       <div className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-2">
-                        ✓ Room noise saved — HumCheck will subtract it from your next scan.
+                        ✓ Room noise saved — Stetho will subtract it from your next scan.
                       </div>
                     ) : (
                       <LiveRecorder
@@ -827,7 +817,7 @@ export default function App() {
                     </div>
                   ) : (
                     <p className="text-xs font-medium text-slate-500 leading-relaxed">
-                      No repairs logged yet. When HumCheck spots a bad part, tap{" "}
+                      No repairs logged yet. When Stetho spots a bad part, tap{" "}
                       <strong className="text-slate-800">Mark as Repaired</strong> on the Result tab.
                     </p>
                   )}
@@ -902,7 +892,7 @@ export default function App() {
                         Install App on Your Phone
                       </div>
                       <div className="text-xs font-medium text-slate-600">
-                        Add HumCheck to your home screen — works 100% offline
+                        Add Stetho to your home screen — works 100% offline
                       </div>
                     </div>
                   </button>
@@ -922,7 +912,7 @@ export default function App() {
                       Learn My Machine&apos;s Normal Sound
                     </div>
                     <div className="text-xs font-medium text-slate-500">
-                      Record 2 short healthy clips so HumCheck knows your exact unit
+                      Record 2 short healthy clips so Stetho knows your exact unit
                     </div>
                   </div>
                 </button>
@@ -939,7 +929,7 @@ export default function App() {
                   <div className="min-w-0">
                     <div className="text-sm font-extrabold text-slate-900">Replay Quick Guide</div>
                     <div className="text-xs font-medium text-slate-500">
-                      3-step walkthrough on how to use HumCheck
+                      3-step walkthrough on how to use Stetho
                     </div>
                   </div>
                 </button>

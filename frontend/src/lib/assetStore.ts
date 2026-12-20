@@ -17,7 +17,7 @@ export interface TrackedAsset {
   scans: AssetScanEntry[];
 }
 
-const ASSETS_STORAGE_KEY = "humcheck_barcode_assets_v1";
+const ASSETS_STORAGE_KEY = "stetho_barcode_assets_v1";
 
 export function listTrackedAssets(): TrackedAsset[] {
   try {

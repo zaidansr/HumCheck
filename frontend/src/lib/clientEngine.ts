@@ -18,8 +18,8 @@ import type {
   SignalQuality,
 } from "./api";
 
-const LEDGER_STORAGE_KEY = "humcheck_local_ledger_v1";
-const CUSTOM_PROFILES_KEY = "humcheck_local_custom_profiles_v1";
+const LEDGER_STORAGE_KEY = "stetho_local_ledger_v1";
+const CUSTOM_PROFILES_KEY = "stetho_local_custom_profiles_v1";
 
 interface StoredCustomProfile extends MachineProfile {
   baseline_vector: number[];
@@ -749,7 +749,7 @@ export async function clientAnalyzeBlob(params: {
     diagnosis = {
       fault_title: "Worn Bearing / Repeating High-Frequency Impact",
       confidence: "High",
-      plain_english_summary: `Likely worn ball bearing or dry shaft bushing: HumCheck picked up ${peakNote} in the ${dsp.dominant_resonance_band_label} zone (sharpness ${dsp.max_spectral_kurtosis.toFixed(1)}, crest factor ${dsp.crest_factor.toFixed(2)}). Replacing this cheap wear part early prevents motor burnout.`,
+      plain_english_summary: `Likely worn ball bearing or dry shaft bushing: Stetho picked up ${peakNote} in the ${dsp.dominant_resonance_band_label} zone (sharpness ${dsp.max_spectral_kurtosis.toFixed(1)}, crest factor ${dsp.crest_factor.toFixed(2)}). Replacing this cheap wear part early prevents motor burnout.`,
       inspection_steps: [
         "Unplug power and spin the shaft or blade by hand to feel for grit or wobble.",
         "Check the bearing housing for grease leaks or fine rust dust.",

@@ -1,4 +1,4 @@
-name: Deploy HumCheck to GitHub Pages
+name: Deploy Stetho to GitHub Pages
 
 on:
   push:

@@ -1,4 +1,4 @@
-const CACHE_NAME = "humcheck-pwa-v1";
+const CACHE_NAME = "stetho-pwa-v1";
 const PRECACHE_URLS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

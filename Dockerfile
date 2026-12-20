@@ -1,4 +1,4 @@
-# Single-container HumCheck deployment (FastAPI + compiled React UI)
+# Single-container Stetho deployment (FastAPI + compiled React UI)
 # Works on Hugging Face Spaces (port 7860), Render ($PORT), or Docker locally (port 8000).
 FROM python:3.11-slim
 
