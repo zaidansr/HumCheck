@@ -18,8 +18,10 @@ backend/models/custom/
 frontend/node_modules/
 *.log
 
-# OS / IDE / Logs
+# OS / IDE / Logs / Demo build cache
 .logs/
+demo/build/cache/
+demo/build/__pycache__/
 .DS_Store
 Thumbs.db
 .vscode/

@@ -6,6 +6,14 @@
 
 ---
 
+## Demo Video
+
+Watch the full **2:20 1080p launch film**: **[`demo/stetho_demo.mp4`](./demo/stetho_demo.mp4)** *(raw download: [stetho_demo.mp4](https://github.com/zaidansr/HumCheck/raw/main/demo/stetho_demo.mp4))*.
+
+[![Stetho 48-Frame Demo Film Overview](./demo/contact_sheet.png)](./demo/stetho_demo.mp4)
+
+---
+
 ## Try Stetho (Zero Commands)
 
 ### Option 1 — Open on Your Phone (GitHub Pages PWA)
