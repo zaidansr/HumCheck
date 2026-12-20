@@ -1,15 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0284C7"/>
-  <!-- Twin 't' stethoscope earpieces + tubes joining into a Y-junction -->
-  <circle cx="144" cy="116" r="22" fill="#FFFFFF"/>
-  <circle cx="268" cy="116" r="22" fill="#FFFFFF"/>
-  <!-- Left & right 't' crossbars -->
-  <path d="M114 170 H174 M238 170 H298" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
-  <!-- Twin vertical 't' stems curving into Y-junction -->
-  <path d="M144 128 V238 C144 294 206 294 206 330 M268 128 V238 C268 294 206 294 206 330" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Tube sweeping from Y-junction into the 'o' chestpiece receiver -->
-  <path d="M206 330 C206 404 352 404 352 332 V312" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round"/>
-  <!-- 'o' Stethoscope chestpiece / acoustic receiver -->
-  <circle cx="352" cy="252" r="58" fill="#0284C7" stroke="#FFFFFF" stroke-width="28"/>
-  <circle cx="352" cy="252" r="18" fill="#FFFFFF"/>
+    <rect width="512" height="512" rx="112" fill="#0284C7" />
+    <g fill="none" stroke="white" stroke-linecap="round">
+      <path d="M140 96 Q98 73 98 127 V211 C98 275 174 264 174 316 M208 96 Q250 73 250 127 V211 C250 275 174 264 174 316" stroke-width="28" />
+      <path d="M132 92 L147 101 M216 92 L201 101" stroke-width="42" />
+      <path d="M65 163 H131 M217 163 H283" stroke-width="24" />
+      <path d="M174 316 C174 389 206 431 276 431 C343 431 384 393 384 322 V296" stroke-width="32" />
+      <circle cx="384" cy="232" r="63" stroke-width="26" />
+      <circle cx="384" cy="232" r="35" stroke="#BAE6FD" stroke-width="10" />
+    </g>
+    <circle cx="384" cy="232" r="16" fill="white" />
 </svg>
