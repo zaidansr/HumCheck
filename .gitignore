@@ -1,3 +1,10 @@
+# Secrets / Environment
+.env
+.env.*
+backend/.env
+frontend/.env
+frontend/.env.*
+
 # Python
 backend/.venv/
 backend/__pycache__/

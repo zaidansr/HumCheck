@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -33,6 +34,7 @@ from ml_engine import MLEngine
 from vision_engine import analyze_vision_fusion, extract_video_frames_ffmpeg
 
 BACKEND_DIR = Path(__file__).resolve().parent
+load_dotenv(BACKEND_DIR / ".env")
 MODELS_DIR = BACKEND_DIR / "models"
 SAMPLE_DIR = BACKEND_DIR / "sample_audio"
 DATA_DIR = BACKEND_DIR / "data"

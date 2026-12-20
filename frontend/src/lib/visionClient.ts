@@ -12,12 +12,18 @@ export const VISION_KEY_STORAGE = "humcheck_vision_key_v1";
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
+const BUILD_DEFAULT_VISION_KEY = (
+  (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? ""
+).trim();
+
 export function getStoredVisionKey(): string {
   try {
-    return (localStorage.getItem(VISION_KEY_STORAGE) || "").trim();
+    const local = (localStorage.getItem(VISION_KEY_STORAGE) || "").trim();
+    if (local) return local;
   } catch {
-    return "";
+    // ignore storage errors
   }
+  return BUILD_DEFAULT_VISION_KEY;
 }
 
 export function setStoredVisionKey(key: string): void {
