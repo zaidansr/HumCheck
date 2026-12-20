@@ -2,7 +2,10 @@ import React from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   CheckCircle2,
+  Cog,
+  KeyRound,
   ShieldAlert,
   Volume2,
   Wrench,
@@ -14,6 +17,7 @@ interface DiagnosisCardProps {
   loading: boolean;
   audioUrl: string | null;
   onOpenSignals?: () => void;
+  onOpenVisionKey?: () => void;
 }
 
 export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
@@ -21,6 +25,7 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
   loading,
   audioUrl,
   onOpenSignals,
+  onOpenVisionKey,
 }) => {
   if (loading) {
     return (
@@ -84,6 +89,90 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
       </div>
 
       <div className="p-4 flex flex-col gap-4">
+        {/* Video Product & Internal Part Identification (when video frames were captured) */}
+        {(result.vision || result.thumbnail_url) && (
+          <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3 space-y-2.5">
+            <div className="flex items-start gap-3">
+              {result.thumbnail_url && (
+                <img
+                  src={result.thumbnail_url}
+                  alt="Captured machine"
+                  className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-900"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                {result.vision ? (
+                  <>
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-800">
+                      <Camera className="w-3.5 h-3.5 shrink-0" />
+                      Machine identified ({result.vision.product.confidence})
+                    </div>
+                    <div className="text-sm font-extrabold text-slate-900 leading-snug mt-0.5">
+                      {result.vision.product.name}
+                    </div>
+                    {result.vision.product.brand_model &&
+                      result.vision.product.brand_model.toLowerCase() !== "unknown" && (
+                        <div className="text-xs font-mono font-semibold text-slate-600 truncate">
+                          {result.vision.product.brand_model}
+                        </div>
+                      )}
+                  </>
+                ) : (
+                  <div className="space-y-1">
+                    <div className="text-xs font-extrabold text-slate-900">
+                      Video snapshot captured
+                    </div>
+                    <p className="text-xs font-medium text-slate-600 leading-snug">
+                      Audio check ran offline. Add a free Camera AI key to identify the exact model
+                      &amp; failing part.
+                    </p>
+                    {onOpenVisionKey && (
+                      <button
+                        type="button"
+                        onClick={onOpenVisionKey}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 underline"
+                      >
+                        <KeyRound className="w-3 h-3" />
+                        Add free Camera AI key
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {result.vision && (
+              <>
+                <div className="rounded-lg bg-white border border-sky-200 px-3 py-2 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <Cog className="w-3.5 h-3.5 text-sky-600" />
+                    Likely part inside
+                  </div>
+                  <div className="text-sm font-extrabold text-slate-900">
+                    {result.vision.internal_part_diagnosis.likely_failed_part}
+                  </div>
+                  <div className="text-xs font-medium text-slate-600">
+                    {result.vision.internal_part_diagnosis.why_this_part}
+                  </div>
+                </div>
+
+                {result.vision.visual_clues.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {result.vision.visual_clues.map((clue, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md"
+                      >
+                        {clue}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* Health Score + Plain Fault Title */}
         <div className="flex items-center gap-4">
           <div className="relative w-24 h-24 shrink-0">

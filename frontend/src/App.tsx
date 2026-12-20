@@ -6,15 +6,18 @@ import {
   Download,
   FileAudio,
   Info,
+  KeyRound,
   Mic,
   Recycle,
   ShieldAlert,
   Sliders,
   Upload,
+  Video,
   Waves,
 } from "lucide-react";
 import {
   analyzeFile,
+  analyzeMultimodal,
   analyzeSample,
   fetchHealth,
   fetchImpact,
@@ -29,6 +32,7 @@ import {
   type SampleClip,
 } from "./lib/api";
 import { LiveRecorder } from "./components/LiveRecorder";
+import { VideoAudioRecorder } from "./components/VideoAudioRecorder";
 import { SpectrogramView } from "./components/SpectrogramView";
 import { EnvelopeChart } from "./components/EnvelopeChart";
 import { DiagnosisCard } from "./components/DiagnosisCard";
@@ -37,6 +41,8 @@ import { CalibrateModal } from "./components/CalibrateModal";
 import { BenchmarkModal } from "./components/BenchmarkModal";
 import { OnboardingFlow } from "./components/OnboardingFlow";
 import { InstallAppSheet } from "./components/InstallAppSheet";
+import { VisionKeySheet } from "./components/VisionKeySheet";
+import { extractKeyframesFromVideoFile, getStoredVisionKey } from "./lib/visionClient";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -86,6 +92,9 @@ export default function App() {
   const [calibrateOpen, setCalibrateOpen] = useState(false);
   const [benchmarkOpen, setBenchmarkOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const [visionKeyOpen, setVisionKeyOpen] = useState(false);
+  const [hasVisionKey, setHasVisionKey] = useState<boolean>(() => Boolean(getStoredVisionKey()));
+  const [captureMode, setCaptureMode] = useState<"video" | "audio">("video");
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
 
@@ -204,10 +213,55 @@ export default function App() {
     }
   };
 
-  const handleFileInput = (file: File | undefined) => {
+  const runMultimodalAnalysis = async (payload: {
+    audioBlob: Blob;
+    filename: string;
+    audioUrl: string;
+    frames: Blob[];
+    thumbnailUrl: string | null;
+  }) => {
+    setError(null);
+    setLoading(true);
+    setResult(null);
+    setLoggedCurrent(false);
+    setActiveSampleId(null);
+    setAudioUrl(payload.audioUrl);
+    setActiveTab("report");
+
+    try {
+      const res = await analyzeMultimodal({
+        audioBlob: payload.audioBlob,
+        filename: payload.filename,
+        frames: payload.frames,
+        thumbnailUrl: payload.thumbnailUrl,
+        machineType: selectedMachineType,
+        customProfileId: selectedCustomId,
+      });
+      setResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not analyze video & sound.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileInput = async (file: File | undefined) => {
     if (!file) return;
     const url = URL.createObjectURL(file);
-    void runBlobAnalysis(file, file.name, url);
+    const isVideo =
+      file.type.startsWith("video/") || /\.(mp4|mov|webm|mkv)$/i.test(file.name);
+    if (isVideo) {
+      const { frames, thumbnailUrl } = await extractKeyframesFromVideoFile(file);
+      void runMultimodalAnalysis({
+        audioBlob: file,
+        filename: file.name,
+        audioUrl: url,
+        frames,
+        thumbnailUrl,
+      });
+    } else {
+      void runBlobAnalysis(file, file.name, url);
+    }
   };
 
   const handleLogRepair = async () => {
@@ -373,12 +427,49 @@ export default function App() {
             {activeTab === "scan" && (
               <div className="space-y-4">
                 <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4 shadow-sm">
-                  <LiveRecorder
-                    durationSec={5}
-                    hero
-                    disabled={loading}
-                    onRecorded={(blob, filename, url) => void runBlobAnalysis(blob, filename, url)}
-                  />
+                  {/* Video + Sound vs Sound Only Toggle */}
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setCaptureMode("video")}
+                      className={`py-2 px-2.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all min-h-[38px] ${
+                        captureMode === "video"
+                          ? "bg-white text-sky-700 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <Video className="w-4 h-4" />
+                      <span>Video + Sound</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCaptureMode("audio")}
+                      className={`py-2 px-2.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all min-h-[38px] ${
+                        captureMode === "audio"
+                          ? "bg-white text-sky-700 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <Mic className="w-4 h-4" />
+                      <span>Sound Only</span>
+                    </button>
+                  </div>
+
+                  {captureMode === "video" ? (
+                    <VideoAudioRecorder
+                      durationSec={5}
+                      disabled={loading}
+                      onCaptured={(payload) => void runMultimodalAnalysis(payload)}
+                      onFallbackToAudioOnly={() => setCaptureMode("audio")}
+                    />
+                  ) : (
+                    <LiveRecorder
+                      durationSec={5}
+                      hero
+                      disabled={loading}
+                      onRecorded={(blob, filename, url) => void runBlobAnalysis(blob, filename, url)}
+                    />
+                  )}
 
                   {/* Simple Machine Type Picker */}
                   <div className="space-y-2">
@@ -450,16 +541,16 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Upload Recording */}
+                  {/* Upload Recording (Audio or Video) */}
                   <label className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 py-3 px-3 text-sm font-semibold text-slate-700 cursor-pointer min-h-[48px]">
                     <Upload className="w-4 h-4 text-slate-500" />
-                    <span>Upload a recording (.wav / .mp3)</span>
+                    <span>Upload video or audio (.mp4 / .wav)</span>
                     <input
                       type="file"
-                      accept="audio/*"
+                      accept="audio/*,video/*"
                       className="hidden"
                       onChange={(e) => {
-                        handleFileInput(e.target.files?.[0]);
+                        void handleFileInput(e.target.files?.[0]);
                         e.target.value = "";
                       }}
                     />
@@ -562,6 +653,7 @@ export default function App() {
                   loading={loading}
                   audioUrl={audioUrl}
                   onOpenSignals={() => setActiveTab("signals")}
+                  onOpenVisionKey={() => setVisionKeyOpen(true)}
                 />
 
                 <WasteImpactCard
@@ -705,6 +797,34 @@ export default function App() {
                   </button>
                 )}
 
+                {/* Camera AI Key (Product & Part ID) */}
+                <button
+                  type="button"
+                  onClick={() => setVisionKeyOpen(true)}
+                  className="w-full text-left rounded-2xl border border-slate-200 bg-white hover:border-sky-400 p-4 flex items-center justify-between gap-3 shadow-sm active:scale-[0.99] transition-all min-h-[68px]"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
+                      <KeyRound className="w-5 h-5 text-sky-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-slate-900">
+                        Camera AI Key (Product &amp; Part ID)
+                      </div>
+                      <div className="text-xs font-medium text-slate-500">
+                        {hasVisionKey
+                          ? "Connected — Video mode identifies exact model & part"
+                          : "Optional — add a free Gemini key for Video product ID"}
+                      </div>
+                    </div>
+                  </div>
+                  {hasVisionKey && (
+                    <span className="shrink-0 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      Active
+                    </span>
+                  )}
+                </button>
+
                 {/* Train on Your Own Machine */}
                 <button
                   type="button"
@@ -826,6 +946,11 @@ export default function App() {
             deferredPrompt={deferredPrompt}
             onPromptUsed={() => setDeferredPrompt(null)}
             isStandalone={isStandalone}
+          />
+          <VisionKeySheet
+            open={visionKeyOpen}
+            onClose={() => setVisionKeyOpen(false)}
+            onUpdated={(has) => setHasVisionKey(has)}
           />
         </div>
       </div>

@@ -50,11 +50,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ open, onComplete
 
             <div className="text-center space-y-2">
               <h2 className="text-2xl font-extrabold text-slate-900 leading-tight">
-                Check any machine by sound
+                Point, listen, spot the bad part
               </h2>
               <p className="text-base text-slate-600 leading-relaxed">
-                Hold your phone near a running fan, pump, or motor for 5 seconds. No wiring or
-                special sensors needed.
+                Record 5 seconds of video or sound near any running fan, pump, or motor. HumCheck
+                hears worn parts and spots the machine model.
               </p>
             </div>
 

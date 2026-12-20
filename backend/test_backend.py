@@ -118,3 +118,55 @@ def test_api_calibrate_custom_machine() -> None:
     )
     assert r_test.status_code == 200
     assert r_test.json()["anomaly_score"] > 50.0
+
+
+def test_vision_sanitizer_enforces_severity_lock_and_clamping() -> None:
+    from vision_engine import sanitize_vision_payload
+
+    fake_raw = {
+        "product": {
+            "name": "Whirlpool Washer",
+            "brand_model": "WTW5000DW",
+            "machine_category": "pump",
+            "confidence": "High",
+        },
+        "visual_clues": ["Light dust on housing"],
+        "internal_part_diagnosis": {
+            "likely_failed_part": "Hallucinated Broken Motor",
+            "diy_part_cost_usd": 99999,
+            "unit_replacement_usd": 999999,
+            "unit_weight_kg": 9999,
+            "embodied_co2_kg": 99999,
+        },
+        "tailored_steps": ["Check hose."],
+    }
+
+    # On HEALTHY, severity lock must prevent hallucinated fault & zero out repair cost
+    locked = sanitize_vision_payload(fake_raw, dsp_status="HEALTHY")
+    assert locked["internal_part_diagnosis"]["likely_failed_part"] == "None — operating normally"
+    assert locked["internal_part_diagnosis"]["diy_part_cost_usd"] == 0
+    assert locked["internal_part_diagnosis"]["unit_weight_kg"] <= 250.0
+    assert locked["internal_part_diagnosis"]["unit_replacement_usd"] <= 10000
+
+    # On CRITICAL_FAULT, clamping must keep costs & weight in realistic bounds
+    faulty = sanitize_vision_payload(fake_raw, dsp_status="CRITICAL_FAULT")
+    assert faulty["internal_part_diagnosis"]["diy_part_cost_usd"] <= 500
+    assert faulty["internal_part_diagnosis"]["unit_weight_kg"] <= 250.0
+
+
+def test_api_analyze_multimodal_offline_fallback() -> None:
+    client = TestClient(app)
+    y = synthesize_fan(3.0, fault="bearing", seed=777)
+    buf = io.BytesIO()
+    sf.write(buf, y, 16000, format="WAV", subtype="PCM_16")
+    buf.seek(0)
+
+    r = client.post(
+        "/api/analyze-multimodal",
+        data={"machine_type": "fan"},
+        files={"file": ("clip.wav", buf.read(), "audio/wav")},
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["status"] in ("EARLY_WARNING", "CRITICAL_FAULT")
+    assert data["vision"] is None

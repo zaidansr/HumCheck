@@ -16,6 +16,28 @@ import {
   clientGetSamples,
   clientLogImpact,
 } from "./clientEngine";
+import { getStoredVisionKey, runClientVisionFusion } from "./visionClient";
+
+export interface VisionAnalysis {
+  product: {
+    name: string;
+    brand_model: string;
+    machine_category: string;
+    nameplate_text: string;
+    confidence: string;
+  };
+  visual_clues: string[];
+  internal_part_diagnosis: {
+    likely_failed_part: string;
+    part_location: string;
+    why_this_part: string;
+    diy_part_cost_usd: number;
+    unit_replacement_usd: number;
+    unit_weight_kg: number;
+    embodied_co2_kg: number;
+  };
+  tailored_steps: string[];
+}
 
 export interface KurtosisBand {
   band: string;
@@ -73,6 +95,8 @@ export interface AnalysisResponse {
     ewaste_prevented_kg: number;
     co2_prevented_kg: number;
   };
+  vision?: VisionAnalysis | null;
+  thumbnail_url?: string | null;
 }
 
 export interface SampleClip {
@@ -269,6 +293,85 @@ export async function analyzeFile(params: {
     machineType: params.machineType,
     customProfileId: params.customProfileId,
   });
+}
+
+export async function analyzeMultimodal(params: {
+  audioBlob: Blob;
+  filename: string;
+  frames: Blob[];
+  thumbnailUrl?: string | null;
+  machineType: string;
+  customProfileId?: string | null;
+}): Promise<AnalysisResponse> {
+  if (await isBackendReachable()) {
+    const fd = new FormData();
+    fd.append("file", params.audioBlob, params.filename);
+    fd.append("machine_type", params.machineType);
+    if (params.customProfileId) {
+      fd.append("custom_profile_id", params.customProfileId);
+    }
+    params.frames.slice(0, 3).forEach((fr, idx) => {
+      fd.append("frames", fr, `frame_${idx}.jpg`);
+    });
+    const headers: Record<string, string> = {};
+    const localKey = getStoredVisionKey();
+    if (localKey) headers["x-gemini-api-key"] = localKey;
+
+    const res = await fetch(`${API_BASE}/api/analyze-multimodal`, {
+      method: "POST",
+      headers,
+      body: fd,
+    });
+    const out = await handleJson<AnalysisResponse>(res);
+    return { ...out, thumbnail_url: params.thumbnailUrl ?? null };
+  }
+
+  // Static GitHub Pages mode: run on-device DSP first, then fuse with Vision if key is set
+  const audioRes = await clientAnalyzeBlob({
+    blob: params.audioBlob,
+    label: params.filename,
+    machineType: params.machineType,
+    customProfileId: params.customProfileId,
+  });
+
+  const vision = await runClientVisionFusion({
+    frames: params.frames,
+    audioResult: audioRes,
+  });
+
+  if (!vision) {
+    return { ...audioRes, vision: null, thumbnail_url: params.thumbnailUrl ?? null };
+  }
+
+  const part = vision.internal_part_diagnosis;
+  const diagnosis = {
+    ...audioRes.diagnosis,
+    inspection_steps:
+      vision.tailored_steps.length > 0 ? vision.tailored_steps : audioRes.diagnosis.inspection_steps,
+  };
+
+  const wasteImpact =
+    audioRes.status !== "HEALTHY"
+      ? {
+          estimated_repair_usd: part.diy_part_cost_usd,
+          estimated_replacement_usd: part.unit_replacement_usd,
+          dollars_saved_usd: Math.max(0, part.unit_replacement_usd - part.diy_part_cost_usd),
+          ewaste_prevented_kg: part.unit_weight_kg,
+          co2_prevented_kg: part.embodied_co2_kg,
+        }
+      : {
+          ...audioRes.waste_impact,
+          estimated_replacement_usd: part.unit_replacement_usd,
+        };
+
+  return {
+    ...audioRes,
+    machine_type: vision.product.machine_category,
+    diagnosis,
+    waste_impact: wasteImpact,
+    vision,
+    thumbnail_url: params.thumbnailUrl ?? null,
+  };
 }
 
 export async function calibrateProfile(params: {
