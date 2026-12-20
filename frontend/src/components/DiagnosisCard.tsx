@@ -2,11 +2,13 @@ import React from "react";
 import {
   AlertTriangle,
   ArrowRight,
-  Camera,
   CheckCircle2,
   Cog,
-  KeyRound,
+  QrCode,
   ShieldAlert,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
   Volume2,
   Wrench,
 } from "lucide-react";
@@ -17,7 +19,6 @@ interface DiagnosisCardProps {
   loading: boolean;
   audioUrl: string | null;
   onOpenSignals?: () => void;
-  onOpenVisionKey?: () => void;
 }
 
 export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
@@ -25,14 +26,13 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
   loading,
   audioUrl,
   onOpenSignals,
-  onOpenVisionKey,
 }) => {
   if (loading) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-center items-center min-h-[240px] gap-3 shadow-sm">
         <div className="w-10 h-10 rounded-full border-[3px] border-sky-200 border-t-sky-600 animate-spin" />
         <p className="text-sm text-slate-800 font-bold text-center">
-          Listening for worn bearings, loose blades, or grinding…
+          Filtering background noise &amp; checking for worn parts…
         </p>
       </div>
     );
@@ -69,9 +69,14 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - result.health_score / 100);
 
+  const sq = result.physics_dsp.signal_quality;
+  const hasPrev =
+    result.previous_health_score !== undefined && result.previous_health_score !== null;
+  const scoreDelta = hasPrev ? result.health_score - (result.previous_health_score as number) : 0;
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-      {/* Unmistakable Traffic-Light Status Banner (Fluke / BlueDriver style) */}
+      {/* Traffic-Light Status Banner */}
       <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 ${bannerStyle}`}>
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wide">
           {isHealthy ? (
@@ -88,88 +93,76 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
         </span>
       </div>
 
+      {/* Factory Noise Shield Signal Quality Bar */}
+      {sq && (
+        <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+            <ShieldCheck
+              className={`w-3.5 h-3.5 shrink-0 ${
+                sq.clipping_detected || sq.clean_ratio_pct < 45
+                  ? "text-amber-600"
+                  : "text-emerald-600"
+              }`}
+            />
+            Noise Shield: {sq.clean_ratio_pct}% clean
+          </span>
+          <span className="text-slate-500 font-medium">
+            {sq.filtered_seconds > 0
+              ? `Filtered ${sq.filtered_seconds}s of bangs/voice`
+              : sq.ambient_subtracted
+              ? "Room noise subtracted"
+              : sq.quality_label}
+          </span>
+        </div>
+      )}
+
       <div className="p-4 flex flex-col gap-4">
-        {/* Video Product & Internal Part Identification (when video frames were captured) */}
-        {(result.vision || result.thumbnail_url) && (
-          <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3 space-y-2.5">
-            <div className="flex items-start gap-3">
-              {result.thumbnail_url && (
-                <img
-                  src={result.thumbnail_url}
-                  alt="Captured machine"
-                  className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-900"
-                />
+        {/* Scanned Barcode / Camera Snapshot / Asset Trend */}
+        {(result.barcode || result.thumbnail_url) && (
+          <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3 flex items-center gap-3">
+            {result.thumbnail_url && (
+              <img
+                src={result.thumbnail_url}
+                alt="Scanned machine"
+                className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-900"
+              />
+            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              {result.barcode && (
+                <div className="inline-flex items-center gap-1 text-xs font-mono font-bold text-sky-900 bg-white border border-sky-200 px-2 py-0.5 rounded-md max-w-full truncate">
+                  <QrCode className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  <span className="truncate">{result.barcode}</span>
+                </div>
               )}
-              <div className="min-w-0 flex-1">
-                {result.vision ? (
-                  <>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-800">
-                      <Camera className="w-3.5 h-3.5 shrink-0" />
-                      Machine identified ({result.vision.product.confidence})
-                    </div>
-                    <div className="text-sm font-extrabold text-slate-900 leading-snug mt-0.5">
-                      {result.vision.product.name}
-                    </div>
-                    {result.vision.product.brand_model &&
-                      result.vision.product.brand_model.toLowerCase() !== "unknown" && (
-                        <div className="text-xs font-mono font-semibold text-slate-600 truncate">
-                          {result.vision.product.brand_model}
-                        </div>
-                      )}
-                  </>
-                ) : (
-                  <div className="space-y-1">
-                    <div className="text-xs font-extrabold text-slate-900">
-                      Video snapshot captured
-                    </div>
-                    <p className="text-xs font-medium text-slate-600 leading-snug">
-                      Audio check ran offline. Add a free Camera AI key to identify the exact model
-                      &amp; failing part.
-                    </p>
-                    {onOpenVisionKey && (
-                      <button
-                        type="button"
-                        onClick={onOpenVisionKey}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 underline"
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        Add free Camera AI key
-                      </button>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+                {typeof result.visual_wobble === "number" && (
+                  <span>
+                    Camera shake:{" "}
+                    <strong className="font-mono">
+                      {result.visual_wobble > 35
+                        ? "Noticeable"
+                        : result.visual_wobble > 15
+                        ? "Mild"
+                        : "Steady"}
+                    </strong>
+                  </span>
+                )}
+                {hasPrev && (
+                  <span
+                    className={`inline-flex items-center gap-1 font-mono font-bold ${
+                      scoreDelta < 0 ? "text-red-700" : "text-emerald-700"
+                    }`}
+                  >
+                    {scoreDelta < 0 ? (
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <TrendingUp className="w-3.5 h-3.5" />
                     )}
-                  </div>
+                    Prev {result.previous_health_score} → {result.health_score}
+                  </span>
                 )}
               </div>
             </div>
-
-            {result.vision && (
-              <>
-                <div className="rounded-lg bg-white border border-sky-200 px-3 py-2 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                    <Cog className="w-3.5 h-3.5 text-sky-600" />
-                    Likely part inside
-                  </div>
-                  <div className="text-sm font-extrabold text-slate-900">
-                    {result.vision.internal_part_diagnosis.likely_failed_part}
-                  </div>
-                  <div className="text-xs font-medium text-slate-600">
-                    {result.vision.internal_part_diagnosis.why_this_part}
-                  </div>
-                </div>
-
-                {result.vision.visual_clues.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {result.vision.visual_clues.map((clue, idx) => (
-                      <span
-                        key={idx}
-                        className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md"
-                      >
-                        {clue}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
           </div>
         )}
 
@@ -206,6 +199,17 @@ export const DiagnosisCard: React.FC<DiagnosisCardProps> = ({
             </h2>
           </div>
         </div>
+
+        {/* Offline Industrial Parts Catalog Callout */}
+        {result.part_hint && (
+          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex items-start gap-2.5">
+            <Cog className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <span className="font-bold text-slate-500">Likely part inside: </span>
+              <span className="font-extrabold text-slate-900">{result.part_hint}</span>
+            </div>
+          </div>
+        )}
 
         {/* Plain-English Explanation */}
         <p className="text-sm font-medium text-slate-700 leading-relaxed">

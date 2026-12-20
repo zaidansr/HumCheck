@@ -6,18 +6,19 @@ import {
   Download,
   FileAudio,
   Info,
-  KeyRound,
   Mic,
+  QrCode,
   Recycle,
   ShieldAlert,
+  ShieldCheck,
   Sliders,
   Upload,
   Video,
   Waves,
+  X,
 } from "lucide-react";
 import {
   analyzeFile,
-  analyzeMultimodal,
   analyzeSample,
   fetchHealth,
   fetchImpact,
@@ -31,6 +32,13 @@ import {
   type MachineProfile,
   type SampleClip,
 } from "./lib/api";
+import {
+  getTrackedAsset,
+  listTrackedAssets,
+  lookupLocalPartHint,
+  recordTrackedAssetScan,
+  type TrackedAsset,
+} from "./lib/assetStore";
 import { LiveRecorder } from "./components/LiveRecorder";
 import { VideoAudioRecorder } from "./components/VideoAudioRecorder";
 import { SpectrogramView } from "./components/SpectrogramView";
@@ -41,8 +49,6 @@ import { CalibrateModal } from "./components/CalibrateModal";
 import { BenchmarkModal } from "./components/BenchmarkModal";
 import { OnboardingFlow } from "./components/OnboardingFlow";
 import { InstallAppSheet } from "./components/InstallAppSheet";
-import { VisionKeySheet } from "./components/VisionKeySheet";
-import { extractKeyframesFromVideoFile, getStoredVisionKey } from "./lib/visionClient";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -74,11 +80,15 @@ export default function App() {
   const [builtinProfiles, setBuiltinProfiles] = useState<MachineProfile[]>([]);
   const [customProfiles, setCustomProfiles] = useState<MachineProfile[]>([]);
   const [ledger, setLedger] = useState<ImpactLedger | null>(null);
+  const [trackedAssets, setTrackedAssets] = useState<TrackedAsset[]>(() => listTrackedAssets());
 
   const [selectedMachineType, setSelectedMachineType] = useState<string>("fan");
   const [selectedCustomId, setSelectedCustomId] = useState<string | null>(null);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [verifiedSamples, setVerifiedSamples] = useState<Record<string, boolean>>({});
+
+  // Optional 2-second Factory Room Noise profile for loud floors
+  const [ambientNoiseBlob, setAmbientNoiseBlob] = useState<Blob | null>(null);
 
   const [result, setResult] = useState<AnalysisResponse | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -92,8 +102,6 @@ export default function App() {
   const [calibrateOpen, setCalibrateOpen] = useState(false);
   const [benchmarkOpen, setBenchmarkOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
-  const [visionKeyOpen, setVisionKeyOpen] = useState(false);
-  const [hasVisionKey, setHasVisionKey] = useState<boolean>(() => Boolean(getStoredVisionKey()));
   const [captureMode, setCaptureMode] = useState<"video" | "audio">("video");
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -114,6 +122,39 @@ export default function App() {
     return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
 
+  const enrichWithLocalCatalog = (
+    res: AnalysisResponse,
+    extras?: {
+      thumbnailUrl?: string | null;
+      barcode?: string | null;
+      visualWobble?: number | null;
+    }
+  ): AnalysisResponse => {
+    const partHint = lookupLocalPartHint(res.machine_type, res.status, res.diagnosis.fault_title);
+    let previousScore: number | null = null;
+
+    if (extras?.barcode) {
+      const { previousScore: prev } = recordTrackedAssetScan({
+        code: extras.barcode,
+        machineType: res.machine_type,
+        healthScore: res.health_score,
+        status: res.status,
+        faultTitle: res.diagnosis.fault_title,
+      });
+      previousScore = prev;
+      setTrackedAssets(listTrackedAssets());
+    }
+
+    return {
+      ...res,
+      thumbnail_url: extras?.thumbnailUrl ?? null,
+      barcode: extras?.barcode ?? null,
+      visual_wobble: extras?.visualWobble ?? null,
+      part_hint: partHint,
+      previous_health_score: previousScore,
+    };
+  };
+
   const runSampleAnalysis = async (sample: SampleClip, switchToReport = true) => {
     setError(null);
     setLoading(true);
@@ -128,7 +169,7 @@ export default function App() {
         sampleId: sample.id,
         machineType: sample.machine_type,
       });
-      setResult(res);
+      setResult(enrichWithLocalCatalog(res));
       const expectedHealthy = sample.expected_status === "HEALTHY";
       const actualHealthy = res.status === "HEALTHY";
       if (expectedHealthy === actualHealthy) {
@@ -189,36 +230,13 @@ export default function App() {
     };
   }, []);
 
-  const runBlobAnalysis = async (blob: Blob, filename: string, objectUrl: string) => {
-    setError(null);
-    setLoading(true);
-    setResult(null);
-    setLoggedCurrent(false);
-    setActiveSampleId(null);
-    setAudioUrl(objectUrl);
-    setActiveTab("report");
-
-    try {
-      const res = await analyzeFile({
-        file: blob,
-        filename,
-        machineType: selectedMachineType,
-        customProfileId: selectedCustomId,
-      });
-      setResult(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not check that audio.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const runMultimodalAnalysis = async (payload: {
+  const runAudioOrVideoScan = async (payload: {
     audioBlob: Blob;
     filename: string;
     audioUrl: string;
-    frames: Blob[];
-    thumbnailUrl: string | null;
+    thumbnailUrl?: string | null;
+    barcode?: string | null;
+    visualWobble?: number | null;
   }) => {
     setError(null);
     setLoading(true);
@@ -228,40 +246,46 @@ export default function App() {
     setAudioUrl(payload.audioUrl);
     setActiveTab("report");
 
+    // If a known barcode was scanned, automatically use its saved machine type
+    let effectiveType = selectedMachineType;
+    if (payload.barcode) {
+      const existing = getTrackedAsset(payload.barcode);
+      if (existing) {
+        effectiveType = existing.machine_type;
+        setSelectedMachineType(existing.machine_type);
+      }
+    }
+
     try {
-      const res = await analyzeMultimodal({
-        audioBlob: payload.audioBlob,
+      const res = await analyzeFile({
+        file: payload.audioBlob,
+        ambientFile: ambientNoiseBlob,
         filename: payload.filename,
-        frames: payload.frames,
-        thumbnailUrl: payload.thumbnailUrl,
-        machineType: selectedMachineType,
+        machineType: effectiveType,
         customProfileId: selectedCustomId,
       });
-      setResult(res);
+      setResult(
+        enrichWithLocalCatalog(res, {
+          thumbnailUrl: payload.thumbnailUrl,
+          barcode: payload.barcode,
+          visualWobble: payload.visualWobble,
+        })
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not analyze video & sound.");
+      setError(err instanceof Error ? err.message : "Could not check that recording.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFileInput = async (file: File | undefined) => {
+  const handleFileInput = (file: File | undefined) => {
     if (!file) return;
     const url = URL.createObjectURL(file);
-    const isVideo =
-      file.type.startsWith("video/") || /\.(mp4|mov|webm|mkv)$/i.test(file.name);
-    if (isVideo) {
-      const { frames, thumbnailUrl } = await extractKeyframesFromVideoFile(file);
-      void runMultimodalAnalysis({
-        audioBlob: file,
-        filename: file.name,
-        audioUrl: url,
-        frames,
-        thumbnailUrl,
-      });
-    } else {
-      void runBlobAnalysis(file, file.name, url);
-    }
+    void runAudioOrVideoScan({
+      audioBlob: file,
+      filename: file.name,
+      audioUrl: url,
+    });
   };
 
   const handleLogRepair = async () => {
@@ -297,7 +321,7 @@ export default function App() {
     try {
       localStorage.setItem(ONBOARDING_KEY, "true");
     } catch {
-      // ignore storage errors
+      // ignore
     }
     if (choice.machineType) {
       setSelectedMachineType(choice.machineType);
@@ -324,9 +348,8 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] bg-[#E5E9F0] sm:bg-[radial-gradient(ellipse_at_top,_#F1F5F9_0%,_#CBD5E1_100%)] flex justify-center sm:items-center sm:py-5 sm:px-4">
-      {/* PC-only Smartphone Hardware Frame (edge-to-edge full-screen on real phones) */}
+      {/* PC-only Smartphone Hardware Frame */}
       <div className="w-full sm:w-auto relative sm:rounded-[52px] sm:p-[11px] sm:bg-gradient-to-b sm:from-[#334155] sm:via-[#1E293B] sm:to-[#0F172A] sm:shadow-[0_28px_80px_rgba(15,23,42,0.35),0_0_0_1px_rgba(15,23,42,0.18)]">
-        {/* PC-only side hardware buttons */}
         <div className="hidden sm:block absolute -left-[3px] top-28 w-[3px] h-8 rounded-l bg-slate-600" />
         <div className="hidden sm:block absolute -left-[3px] top-40 w-[3px] h-14 rounded-l bg-slate-600" />
         <div className="hidden sm:block absolute -left-[3px] top-56 w-[3px] h-14 rounded-l bg-slate-600" />
@@ -427,7 +450,7 @@ export default function App() {
             {activeTab === "scan" && (
               <div className="space-y-4">
                 <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4 shadow-sm">
-                  {/* Video + Sound vs Sound Only Toggle */}
+                  {/* Camera + Sound vs Sound Only Toggle */}
                   <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 border border-slate-200">
                     <button
                       type="button"
@@ -439,7 +462,7 @@ export default function App() {
                       }`}
                     >
                       <Video className="w-4 h-4" />
-                      <span>Video + Sound</span>
+                      <span>Camera + Sound</span>
                     </button>
                     <button
                       type="button"
@@ -459,7 +482,7 @@ export default function App() {
                     <VideoAudioRecorder
                       durationSec={5}
                       disabled={loading}
-                      onCaptured={(payload) => void runMultimodalAnalysis(payload)}
+                      onCaptured={(payload) => void runAudioOrVideoScan(payload)}
                       onFallbackToAudioOnly={() => setCaptureMode("audio")}
                     />
                   ) : (
@@ -467,9 +490,44 @@ export default function App() {
                       durationSec={5}
                       hero
                       disabled={loading}
-                      onRecorded={(blob, filename, url) => void runBlobAnalysis(blob, filename, url)}
+                      onRecorded={(blob, filename, url) =>
+                        void runAudioOrVideoScan({ audioBlob: blob, filename, audioUrl: url })
+                      }
                     />
                   )}
+
+                  {/* Optional 2-Second Room Noise Subtraction for Loud Factory Floors */}
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        Loud Factory Floor? (Optional)
+                      </span>
+                      {ambientNoiseBlob && (
+                        <button
+                          type="button"
+                          onClick={() => setAmbientNoiseBlob(null)}
+                          className="inline-flex items-center gap-0.5 text-xs font-bold text-slate-500 hover:text-red-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {ambientNoiseBlob ? (
+                      <div className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-2">
+                        ✓ Room noise saved — HumCheck will subtract it from your next scan.
+                      </div>
+                    ) : (
+                      <LiveRecorder
+                        durationSec={2}
+                        compact
+                        disabled={loading}
+                        label="Capture Room Noise (2s)"
+                        onRecorded={(blob) => setAmbientNoiseBlob(blob)}
+                      />
+                    )}
+                  </div>
 
                   {/* Simple Machine Type Picker */}
                   <div className="space-y-2">
@@ -541,16 +599,16 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Upload Recording (Audio or Video) */}
+                  {/* Upload Recording */}
                   <label className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 py-3 px-3 text-sm font-semibold text-slate-700 cursor-pointer min-h-[48px]">
                     <Upload className="w-4 h-4 text-slate-500" />
-                    <span>Upload video or audio (.mp4 / .wav)</span>
+                    <span>Upload audio or video (.wav / .mp4)</span>
                     <input
                       type="file"
                       accept="audio/*,video/*"
                       className="hidden"
                       onChange={(e) => {
-                        void handleFileInput(e.target.files?.[0]);
+                        handleFileInput(e.target.files?.[0]);
                         e.target.value = "";
                       }}
                     />
@@ -622,7 +680,7 @@ export default function App() {
                         onClick={() => setActiveTab("scan")}
                         className="text-sky-700 font-bold"
                       >
-                        Use live mic →
+                        Scan live machine →
                       </button>
                     </div>
                     <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
@@ -653,7 +711,6 @@ export default function App() {
                   loading={loading}
                   audioUrl={audioUrl}
                   onOpenSignals={() => setActiveTab("signals")}
-                  onOpenVisionKey={() => setVisionKeyOpen(true)}
                 />
 
                 <WasteImpactCard
@@ -713,7 +770,7 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 4: SAVED & TOOLS */}
+            {/* TAB 4: SAVED & ASSETS */}
             {activeTab === "impact" && (
               <div className="space-y-4">
                 <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-sm">
@@ -776,6 +833,60 @@ export default function App() {
                   )}
                 </section>
 
+                {/* Tracked Barcode/QR Factory Assets */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                      <QrCode className="w-4 h-4 text-sky-600" />
+                      Tracked Machine Tags
+                    </h2>
+                    <span className="text-xs font-mono font-bold text-slate-500">
+                      {trackedAssets.length} saved
+                    </span>
+                  </div>
+                  {trackedAssets.length > 0 ? (
+                    <div className="space-y-2">
+                      {trackedAssets.slice(0, 6).map((a) => {
+                        const latest = a.scans[0];
+                        return (
+                          <div
+                            key={a.code}
+                            className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono font-bold text-slate-900 truncate">
+                                {a.code}
+                              </div>
+                              <div className="text-slate-500 capitalize">
+                                {a.machine_type} · {a.scans.length} check
+                                {a.scans.length === 1 ? "" : "s"}
+                              </div>
+                            </div>
+                            {latest && (
+                              <span
+                                className={`font-mono font-bold px-2 py-0.5 rounded-md border ${
+                                  latest.status === "HEALTHY"
+                                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                    : latest.status === "EARLY_WARNING"
+                                    ? "bg-amber-50 border-amber-200 text-amber-800"
+                                    : "bg-red-50 border-red-200 text-red-700"
+                                }`}
+                              >
+                                {latest.health_score}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs font-medium text-slate-500 leading-relaxed">
+                      Aim your camera at any machine barcode or QR sticker while scanning to track
+                      its health score over time.
+                    </p>
+                  )}
+                </section>
+
                 {/* Install on Phone Card */}
                 {!isStandalone && (
                   <button
@@ -791,39 +902,11 @@ export default function App() {
                         Install App on Your Phone
                       </div>
                       <div className="text-xs font-medium text-slate-600">
-                        Add HumCheck to your home screen — works offline, no App Store
+                        Add HumCheck to your home screen — works 100% offline
                       </div>
                     </div>
                   </button>
                 )}
-
-                {/* Camera AI Key (Product & Part ID) */}
-                <button
-                  type="button"
-                  onClick={() => setVisionKeyOpen(true)}
-                  className="w-full text-left rounded-2xl border border-slate-200 bg-white hover:border-sky-400 p-4 flex items-center justify-between gap-3 shadow-sm active:scale-[0.99] transition-all min-h-[68px]"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
-                      <KeyRound className="w-5 h-5 text-sky-600" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-extrabold text-slate-900">
-                        Camera AI Key (Product &amp; Part ID)
-                      </div>
-                      <div className="text-xs font-medium text-slate-500">
-                        {hasVisionKey
-                          ? "Connected — Video mode identifies exact model & part"
-                          : "Optional — add a free Gemini key for Video product ID"}
-                      </div>
-                    </div>
-                  </div>
-                  {hasVisionKey && (
-                    <span className="shrink-0 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                      Active
-                    </span>
-                  )}
-                </button>
 
                 {/* Train on Your Own Machine */}
                 <button
@@ -875,7 +958,7 @@ export default function App() {
                       How It Works (Model Card)
                     </div>
                     <div className="text-xs font-medium text-slate-500">
-                      AI &amp; acoustic physics details + validation info
+                      Factory Noise Shield + AI &amp; acoustic physics details
                     </div>
                   </div>
                 </button>
@@ -883,7 +966,7 @@ export default function App() {
             )}
           </main>
 
-          {/* Bottom Tab Bar (Daylight White, Glove-Friendly) */}
+          {/* Bottom Tab Bar */}
           <nav
             aria-label="Primary navigation"
             className="shrink-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] sm:pb-0"
@@ -920,16 +1003,12 @@ export default function App() {
                 );
               })}
             </div>
-            {/* PC-only Home Indicator */}
             <div className="hidden sm:flex justify-center pb-2 pt-0.5">
               <div className="w-32 h-1 rounded-full bg-slate-300" />
             </div>
           </nav>
 
-          {/* First-Visit 3-Step Onboarding Overlay */}
           <OnboardingFlow open={showOnboarding} onComplete={finishOnboarding} />
-
-          {/* Bottom Sheets */}
           <CalibrateModal
             open={calibrateOpen}
             onClose={() => setCalibrateOpen(false)}
@@ -946,11 +1025,6 @@ export default function App() {
             deferredPrompt={deferredPrompt}
             onPromptUsed={() => setDeferredPrompt(null)}
             isStandalone={isStandalone}
-          />
-          <VisionKeySheet
-            open={visionKeyOpen}
-            onClose={() => setVisionKeyOpen(false)}
-            onUpdated={(has) => setHasVisionKey(has)}
           />
         </div>
       </div>

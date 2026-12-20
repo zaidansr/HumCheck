@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Camera, Radio, Square, Video } from "lucide-react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+import { Camera, QrCode, Radio, ShieldCheck, Square, Video } from "lucide-react";
 import { downsampleBuffer, encodeWav } from "../lib/wavEncoder";
 
 interface VideoAudioRecorderProps {
@@ -9,8 +10,9 @@ interface VideoAudioRecorderProps {
     audioBlob: Blob;
     filename: string;
     audioUrl: string;
-    frames: Blob[];
     thumbnailUrl: string | null;
+    barcode: string | null;
+    visualWobble: number;
   }) => void;
   onFallbackToAudioOnly?: () => void;
 }
@@ -24,6 +26,8 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
+  const [liveShieldHint, setLiveShieldHint] = useState<"clean" | "clipping">("clean");
   const [error, setError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -31,20 +35,23 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
   const stopTimeoutRef = useRef<number | null>(null);
-  const frameTimersRef = useRef<number[]>([]);
+  const scanIntervalRef = useRef<number | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Float32Array[]>([]);
-  const framesRef = useRef<Blob[]>([]);
   const sampleRateRef = useRef<number>(44100);
+  const barcodeRef = useRef<string | null>(null);
+  const thumbnailBlobRef = useRef<Blob | null>(null);
+  const prevLumaRef = useRef<Uint8Array | null>(null);
+  const wobbleSamplesRef = useRef<number[]>([]);
+  const zxingReaderRef = useRef<BrowserMultiFormatReader | null>(null);
 
   const cleanup = () => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     if (timerRef.current) window.clearInterval(timerRef.current);
     if (stopTimeoutRef.current) window.clearTimeout(stopTimeoutRef.current);
-    frameTimersRef.current.forEach((id) => window.clearTimeout(id));
-    frameTimersRef.current = [];
+    if (scanIntervalRef.current) window.clearInterval(scanIntervalRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
       audioCtxRef.current.close().catch(() => {});
@@ -55,6 +62,7 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
     rafRef.current = null;
     timerRef.current = null;
     stopTimeoutRef.current = null;
+    scanIntervalRef.current = null;
     streamRef.current = null;
     audioCtxRef.current = null;
     setCameraReady(false);
@@ -64,34 +72,105 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
     return () => cleanup();
   }, []);
 
-  const grabKeyframe = () => {
+  /** Sample current video frame for thumbnail, visual wobble delta, and live Barcode/QR decode. */
+  const inspectVideoFrame = async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
-    const targetW = Math.min(768, video.videoWidth);
-    const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
-    const canvas = document.createElement("canvas");
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, targetW, targetH);
-    canvas.toBlob(
-      (blob) => {
-        if (blob) framesRef.current.push(blob);
-      },
-      "image/jpeg",
-      0.78
-    );
+
+    // 1. Grab one crisp JPEG thumbnail
+    if (!thumbnailBlobRef.current) {
+      const tw = Math.min(640, video.videoWidth);
+      const th = Math.round((video.videoHeight / video.videoWidth) * tw);
+      const c = document.createElement("canvas");
+      c.width = tw;
+      c.height = th;
+      const ctx = c.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, tw, th);
+        c.toBlob((b) => {
+          if (b && !thumbnailBlobRef.current) thumbnailBlobRef.current = b;
+        }, "image/jpeg", 0.78);
+      }
+    }
+
+    // 2. Measure lightweight frame-to-frame visual wobble (64x36 grayscale diff)
+    const w = 64;
+    const h = 36;
+    const wc = document.createElement("canvas");
+    wc.width = w;
+    wc.height = h;
+    const wctx = wc.getContext("2d");
+    if (wctx) {
+      wctx.drawImage(video, 0, 0, w, h);
+      const imgData = wctx.getImageData(0, 0, w, h).data;
+      const luma = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        luma[i] = (imgData[i * 4] * 77 + imgData[i * 4 + 1] * 150 + imgData[i * 4 + 2] * 29) >> 8;
+      }
+      if (prevLumaRef.current) {
+        let diff = 0;
+        for (let i = 0; i < luma.length; i++) {
+          diff += Math.abs(luma[i] - prevLumaRef.current[i]);
+        }
+        const meanDiff = diff / luma.length;
+        wobbleSamplesRef.current.push(meanDiff);
+      }
+      prevLumaRef.current = luma;
+    }
+
+    // 3. Live Barcode / QR code scan (native BarcodeDetector first, ZXing fallback)
+    if (!barcodeRef.current) {
+      try {
+        const NativeDetector = (
+          window as unknown as {
+            BarcodeDetector?: new () => { detect: (src: CanvasImageSource) => Promise<Array<{ rawValue?: string }>> };
+          }
+        ).BarcodeDetector;
+        if (NativeDetector) {
+          const detector = new NativeDetector();
+          const codes = await detector.detect(video);
+          const found = codes.find((c) => c.rawValue)?.rawValue?.trim();
+          if (found) {
+            barcodeRef.current = found;
+            setScannedBarcode(found);
+            return;
+          }
+        }
+      } catch {
+        // fall through to ZXing
+      }
+
+      try {
+        if (!zxingReaderRef.current) {
+          zxingReaderRef.current = new BrowserMultiFormatReader();
+        }
+        const scanCanvas = document.createElement("canvas");
+        const sw = Math.min(640, video.videoWidth);
+        const sh = Math.round((video.videoHeight / video.videoWidth) * sw);
+        scanCanvas.width = sw;
+        scanCanvas.height = sh;
+        const sctx = scanCanvas.getContext("2d");
+        if (sctx) {
+          sctx.drawImage(video, 0, 0, sw, sh);
+          const decoded = zxingReaderRef.current.decodeFromCanvas(scanCanvas);
+          const text = decoded.getText()?.trim();
+          if (text) {
+            barcodeRef.current = text;
+            setScannedBarcode(text);
+          }
+        }
+      } catch {
+        // NotFoundException is normal when no barcode is in frame
+      }
+    }
   };
 
   const finishCapture = () => {
-    // Grab one final frame if we don't have 3 yet
-    if (framesRef.current.length === 0) {
-      grabKeyframe();
-    }
     const chunks = chunksRef.current;
     const inputRate = sampleRateRef.current;
-    const capturedFrames = [...framesRef.current];
+    const foundCode = barcodeRef.current;
+    const thumbBlob = thumbnailBlobRef.current;
+    const wobbles = wobbleSamplesRef.current;
 
     cleanup();
     setIsRecording(false);
@@ -109,22 +188,33 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
     const downsampled = downsampleBuffer(merged, inputRate, 16000);
     const wavBlob = encodeWav(downsampled, 16000);
     const audioUrl = URL.createObjectURL(wavBlob);
-    const thumbnailUrl = capturedFrames[0] ? URL.createObjectURL(capturedFrames[0]) : null;
-    const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(11, 19);
+    const thumbnailUrl = thumbBlob ? URL.createObjectURL(thumbBlob) : null;
 
+    // Normalize visual wobble to 0..100
+    const avgWobble =
+      wobbles.length > 0 ? wobbles.reduce((a, b) => a + b, 0) / wobbles.length : 0;
+    const visualWobble = Math.min(100, Math.round(avgWobble * 3.5));
+
+    const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(11, 19);
     onCaptured({
       audioBlob: wavBlob,
-      filename: `video-scan-${ts}.wav`,
+      filename: foundCode ? `asset-${foundCode.slice(-8)}.wav` : `field-scan-${ts}.wav`,
       audioUrl,
-      frames: capturedFrames.slice(0, 3),
       thumbnailUrl,
+      barcode: foundCode,
+      visualWobble,
     });
   };
 
   const startCapture = async () => {
     setError(null);
+    setScannedBarcode(null);
+    setLiveShieldHint("clean");
     chunksRef.current = [];
-    framesRef.current = [];
+    barcodeRef.current = null;
+    thumbnailBlobRef.current = null;
+    prevLumaRef.current = null;
+    wobbleSamplesRef.current = [];
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Camera + mic require HTTPS or localhost.");
@@ -167,6 +257,12 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
       processor.onaudioprocess = (e) => {
         const data = e.inputBuffer.getChannelData(0);
         chunksRef.current.push(new Float32Array(data));
+        let maxAbs = 0;
+        for (let i = 0; i < data.length; i += 8) {
+          const a = Math.abs(data[i]);
+          if (a > maxAbs) maxAbs = a;
+        }
+        setLiveShieldHint(maxAbs >= 0.97 ? "clipping" : "clean");
       };
 
       source.connect(analyser);
@@ -176,10 +272,10 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
       setIsRecording(true);
       setElapsed(0);
 
-      // Grab 3 crisp keyframes at 0.6s, 2.4s, and 4.2s
-      frameTimersRef.current = [600, 2400, 4200].map((ms) =>
-        window.setTimeout(() => grabKeyframe(), ms)
-      );
+      // Inspect video every 450 ms for barcode/QR + wobble
+      scanIntervalRef.current = window.setInterval(() => {
+        void inspectVideoFrame();
+      }, 450);
 
       const startedAt = performance.now();
       timerRef.current = window.setInterval(() => {
@@ -241,26 +337,43 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Live Camera Viewfinder (shown while recording) */}
+      {/* Live Camera Viewfinder with Barcode/QR overlay */}
       <div
         className={`relative rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-900 transition-all ${
           isRecording || cameraReady ? "h-48 block" : "hidden"
         }`}
       >
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          autoPlay
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
+        <video ref={videoRef} muted playsInline autoPlay className="w-full h-full object-cover" />
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-bold shadow">
             <Radio className="w-3.5 h-3.5 animate-pulse" />
-            REC {elapsed.toFixed(1)}s / {durationSec}s
+            REC {elapsed.toFixed(1)}s
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-semibold">
-            Point at machine or label
+          {scannedBarcode ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-mono font-bold shadow truncate max-w-[180px]">
+              <QrCode className="w-3.5 h-3.5 shrink-0" />
+              {scannedBarcode}
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-semibold">
+              Aim at machine or barcode
+            </span>
+          )}
+        </div>
+
+        {/* Live Noise Shield status pill at bottom of viewfinder */}
+        <div className="absolute bottom-2.5 left-2.5">
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shadow ${
+              liveShieldHint === "clipping"
+                ? "bg-amber-500 text-slate-950"
+                : "bg-slate-900/80 text-emerald-300"
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            {liveShieldHint === "clipping"
+              ? "Too close — move back 6 in"
+              : "Factory Noise Shield active"}
           </span>
         </div>
       </div>
@@ -292,18 +405,17 @@ export const VideoAudioRecorder: React.FC<VideoAudioRecorderProps> = ({
         <div className="text-center">
           <div className="text-lg font-extrabold tracking-tight">
             {isRecording
-              ? `Recording… ${elapsed.toFixed(1)}s / ${durationSec}s`
-              : `Tap to Record Video + Sound (${durationSec}s)`}
+              ? `Scanning… ${elapsed.toFixed(1)}s / ${durationSec}s`
+              : `Tap to Scan Machine (${durationSec}s)`}
           </div>
           <div className="text-xs font-medium text-white/90 mt-0.5">
             {isRecording
-              ? "Tap again to analyze right away"
-              : "Point camera at the machine to ID the model & broken part"}
+              ? "Filtering out talking & random bangs automatically"
+              : "Listens + scans barcode/QR tag + measures wobble"}
           </div>
         </div>
       </button>
 
-      {/* Live Waveform Strip */}
       {isRecording && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1.5">
           <canvas

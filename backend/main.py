@@ -1,11 +1,11 @@
 """
-HumCheck FastAPI Backend Server.
+HumCheck FastAPI Backend Server (100% On-Device / Zero Cloud API Keys).
 
 Endpoints:
 - GET  /api/health
 - GET  /api/samples
 - GET  /api/samples/{sample_id}/audio
-- POST /api/analyze
+- POST /api/analyze          (accepts optional ambient_file for 2s room noise subtraction)
 - POST /api/calibrate
 - GET  /api/profiles
 - GET  /api/impact
@@ -15,26 +15,22 @@ Endpoints:
 from __future__ import annotations
 
 import json
-import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from dsp_engine import analyze_physics_dsp, load_audio
+from dsp_engine import analyze_physics_dsp, apply_factory_noise_shield, load_audio
 from fault_mapper import MACHINE_PROFILES, map_diagnosis_and_impact
 from ml_engine import MLEngine
-from vision_engine import analyze_vision_fusion, extract_video_frames_ffmpeg
 
 BACKEND_DIR = Path(__file__).resolve().parent
-load_dotenv(BACKEND_DIR / ".env")
 MODELS_DIR = BACKEND_DIR / "models"
 SAMPLE_DIR = BACKEND_DIR / "sample_audio"
 DATA_DIR = BACKEND_DIR / "data"
@@ -45,8 +41,8 @@ IMPACT_LEDGER_FILE = DATA_DIR / "impact_ledger.json"
 
 app = FastAPI(
     title="HumCheck Acoustic Diagnostic API",
-    description="Zero-hardware acoustic machine-health diagnostics & e-waste prevention engine.",
-    version="1.0.0",
+    description="Zero-API-key, factory-noise-shielded acoustic machine-health diagnostics.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -105,7 +101,6 @@ def _get_impact_ledger() -> dict[str, Any]:
     return _read_json(IMPACT_LEDGER_FILE, _default_impact_ledger())
 
 
-# Load any persisted custom profiles on startup
 _load_custom_profiles_registry()
 
 
@@ -126,7 +121,6 @@ def get_health() -> dict[str, Any]:
         "backbone": ml_engine.embedder.backbone_name,
         "loaded_profiles": sorted(list(ml_engine.banks.keys())),
         "custom_profiles_count": len(custom_profiles),
-        "vision_configured": bool((os.getenv("GEMINI_API_KEY") or "").strip()),
         "mimii_metrics": metrics,
     }
 
@@ -176,6 +170,7 @@ def get_profiles() -> dict[str, Any]:
 @app.post("/api/analyze")
 async def analyze_audio_endpoint(
     file: UploadFile | None = File(default=None),
+    ambient_file: UploadFile | None = File(default=None),
     sample_id: str | None = Form(default=None),
     machine_type: str = Form(default="fan"),
     custom_profile_id: str | None = Form(default=None),
@@ -183,7 +178,6 @@ async def analyze_audio_endpoint(
     if file is None and not sample_id:
         raise HTTPException(status_code=400, detail="Provide either an audio 'file' or a 'sample_id'.")
 
-    # Load audio from sample or uploaded bytes
     audio_label = "Uploaded Recording"
     if sample_id:
         manifest = _load_sample_manifest()
@@ -209,16 +203,25 @@ async def analyze_audio_endpoint(
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Failed to decode uploaded audio: {exc}") from exc
 
-    # Ensure custom profile bank is loaded if requested
+    ambient_y = None
+    if ambient_file is not None:
+        raw_amb = await ambient_file.read()
+        if raw_amb:
+            try:
+                ambient_y, _ = load_audio(raw_amb, target_sr=sr)
+            except Exception:
+                ambient_y = None
+
     effective_custom_id = custom_profile_id.strip() if custom_profile_id else None
     if effective_custom_id and effective_custom_id not in ml_engine.custom_banks:
         if not ml_engine.load_custom_bank(effective_custom_id):
             raise HTTPException(status_code=404, detail=f"Custom profile '{effective_custom_id}' not found.")
 
-    # Run Engine A (ML) + Engine B (Physics DSP)
-    dsp_result = analyze_physics_dsp(y, sr=sr)
+    # Apply Factory Noise Shield before BOTH DSP and ML so bangs/voices don't corrupt ML distance
+    clean_y, _ = apply_factory_noise_shield(y, sr=sr, ambient_y=ambient_y)
+    dsp_result = analyze_physics_dsp(y, sr=sr, ambient_y=ambient_y)
     ml_result = ml_engine.analyze_audio(
-        y,
+        clean_y,
         sr=sr,
         machine_type=machine_type,
         custom_profile_id=effective_custom_id,
@@ -236,96 +239,6 @@ async def analyze_audio_endpoint(
         "physics_dsp": dsp_result,
         "diagnosis": mapped["diagnosis"],
         "waste_impact": mapped["waste_impact"],
-        "vision": None,
-    }
-
-
-@app.post("/api/analyze-multimodal")
-async def analyze_multimodal_endpoint(
-    file: UploadFile = File(...),
-    frames: list[UploadFile] | None = File(default=None),
-    machine_type: str = Form(default="fan"),
-    custom_profile_id: str | None = Form(default=None),
-    x_gemini_api_key: str | None = Header(default=None),
-) -> dict[str, Any]:
-    raw_media = await file.read()
-    if not raw_media:
-        raise HTTPException(status_code=400, detail="Uploaded media file is empty.")
-
-    audio_label = file.filename or "Video + Sound Recording"
-    try:
-        y, sr = load_audio(raw_media)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=f"Failed to decode media audio: {exc}") from exc
-
-    # Gather keyframes either from uploaded JPEG frames or by extracting from uploaded video
-    frame_bytes: list[bytes] = []
-    if frames:
-        for fr in frames[:3]:
-            b = await fr.read()
-            if b:
-                frame_bytes.append(b)
-    elif (file.content_type or "").startswith("video/") or (file.filename or "").lower().endswith(
-        (".mp4", ".mov", ".webm", ".mkv")
-    ):
-        frame_bytes = extract_video_frames_ffmpeg(raw_media, max_frames=3)
-
-    effective_custom_id = custom_profile_id.strip() if custom_profile_id else None
-    if effective_custom_id and effective_custom_id not in ml_engine.custom_banks:
-        if not ml_engine.load_custom_bank(effective_custom_id):
-            raise HTTPException(status_code=404, detail=f"Custom profile '{effective_custom_id}' not found.")
-
-    # Step 1: Authoritative Audio DSP + Unsupervised ML
-    dsp_result = analyze_physics_dsp(y, sr=sr)
-    ml_result = ml_engine.analyze_audio(
-        y,
-        sr=sr,
-        machine_type=machine_type,
-        custom_profile_id=effective_custom_id,
-    )
-    mapped = map_diagnosis_and_impact(ml_result, dsp_result, machine_type=machine_type)
-
-    # Step 2: Optional Vision Fusion (silently falls back to None if no key / offline / error)
-    vision_result = analyze_vision_fusion(
-        frames_jpeg=frame_bytes,
-        dsp_status=mapped["status"],
-        dsp=dsp_result,
-        ml_metrics=ml_result,
-        api_key_override=x_gemini_api_key,
-    )
-
-    diagnosis = dict(mapped["diagnosis"])
-    waste_impact = dict(mapped["waste_impact"])
-
-    if vision_result:
-        part_info = vision_result["internal_part_diagnosis"]
-        if vision_result["tailored_steps"]:
-            diagnosis["inspection_steps"] = vision_result["tailored_steps"]
-        if mapped["status"] != "HEALTHY":
-            repair_usd = int(part_info["diy_part_cost_usd"])
-            replace_usd = int(part_info["unit_replacement_usd"])
-            waste_impact = {
-                "estimated_repair_usd": repair_usd,
-                "estimated_replacement_usd": replace_usd,
-                "dollars_saved_usd": max(0, replace_usd - repair_usd),
-                "ewaste_prevented_kg": float(part_info["unit_weight_kg"]),
-                "co2_prevented_kg": float(part_info["embodied_co2_kg"]),
-            }
-        else:
-            waste_impact["estimated_replacement_usd"] = int(part_info["unit_replacement_usd"])
-
-    return {
-        "audio_label": audio_label,
-        "machine_type": vision_result["product"]["machine_category"] if vision_result else machine_type,
-        "custom_profile_id": effective_custom_id,
-        "health_score": mapped["health_score"],
-        "anomaly_score": mapped["anomaly_score"],
-        "status": mapped["status"],
-        "ml_metrics": ml_result,
-        "physics_dsp": dsp_result,
-        "diagnosis": diagnosis,
-        "waste_impact": waste_impact,
-        "vision": vision_result,
     }
 
 
@@ -348,7 +261,8 @@ async def calibrate_machine(
             continue
         try:
             y, sr = load_audio(raw)
-            decoded_clips.append((y, sr))
+            clean_y, _ = apply_factory_noise_shield(y, sr=sr)
+            decoded_clips.append((clean_y, sr))
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Failed decoding clip '{f.filename}': {exc}") from exc
 
